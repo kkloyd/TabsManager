@@ -3,20 +3,13 @@ import TabShelfCore
 
 struct ArchivedTabsView: View {
     @Bindable var model: AppModel
-    @State private var isConfirmingDelete = false
-    @State private var isConfirmingOpenAndRemove = false
     @State private var searchFocusRequest = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Design.sectionSpacing) {
             ArchivedTabsHeader(model: model)
 
-            ArchivedTabsContent(
-                model: model,
-                requestOpenAndRemove: { isConfirmingOpenAndRemove = true },
-                requestDelete: { isConfirmingDelete = true }
-            )
-
+            ArchivedTabsContent(model: model)
         }
         .padding(Design.contentPadding)
         .focusedSceneValue(\.focusSearchAction, focusSearch)
@@ -36,46 +29,27 @@ struct ArchivedTabsView: View {
                 Button("Restore", systemImage: "arrow.up.forward.app", action: restore)
                     .buttonStyle(.borderedProminent)
                     .disabled(model.selectedArchivedCount == 0)
-                    .help("Restore Tabs")
+                    .help("Restore Tabs (⌘O)")
 
                 OpenSelectedWithVeljaButton(
                     urls: model.selectedArchivedURLs,
                     isOpening: model.isOpeningWithVelja,
-                    openURLs: openWithVelja
+                    request: model.requestOpenWithVeljaSelected
                 )
 
-                Button("Open & Remove", systemImage: "arrow.up.forward.app.fill") {
-                    isConfirmingOpenAndRemove = true
-                }
+                Button(
+                    "Open & Remove", systemImage: "arrow.up.forward.app.fill",
+                    action: model.requestOpenAndRemoveSelected
+                )
                 .disabled(model.selectedArchivedCount == 0)
-                .help("Open & Remove")
-                .confirmationDialog(
-                    "Open and remove selected records?",
-                    isPresented: $isConfirmingOpenAndRemove,
-                    titleVisibility: .visible
-                ) {
-                    Button(
-                        "Open & Remove \(model.selectedArchivedCount) Records",
-                        action: openAndRemove
-                    )
-                } message: {
-                    Text("The records are removed from Tab Shelf only after every selected tab opens successfully.")
-                }
+                .help("Open & Remove (⌥⌘O)")
 
-                Button("Delete Records", systemImage: "trash", role: .destructive) {
-                    isConfirmingDelete = true
-                }
+                Button(
+                    "Delete Records", systemImage: "trash", role: .destructive,
+                    action: model.requestDeleteRecordsSelected
+                )
                 .disabled(model.selectedArchivedCount == 0)
-                .help("Delete Records")
-                .confirmationDialog(
-                    "Delete selected archive records?",
-                    isPresented: $isConfirmingDelete,
-                    titleVisibility: .visible
-                ) {
-                    Button("Delete Records", action: deleteRecords)
-                } message: {
-                    Text("This only removes saved records. It never closes browser tabs.")
-                }
+                .help("Delete Records (⌘⌫)")
             }
         }
     }
@@ -88,15 +62,6 @@ struct ArchivedTabsView: View {
         searchFocusRequest += 1
     }
 
-    private func openWithVelja(_ urls: [URL]) {
-        Task { await model.openWithVelja(urls) }
-    }
 
-    private func openAndRemove() {
-        Task { await model.openAndRemoveSelectedTabs() }
-    }
 
-    private func deleteRecords() {
-        Task { await model.deleteSelectedArchiveTabs() }
-    }
 }

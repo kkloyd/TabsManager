@@ -4,8 +4,6 @@ import TabShelfCore
 struct ActiveTabsView: View {
     @Environment(\.controlActiveState) private var controlActiveState
     @Bindable var model: AppModel
-    @State private var isConfirmingHibernate = false
-    @State private var isConfirmingDelete = false
     @State private var searchFocusRequest = 0
     @AppStorage("hibernateBannerDismissed") private var isBannerDismissed = false
 
@@ -17,11 +15,7 @@ struct ActiveTabsView: View {
 
             ActiveTabsHeader(model: model)
 
-            ActiveTabsContent(
-                model: model,
-                requestHibernate: { isConfirmingHibernate = true },
-                requestClose: { isConfirmingDelete = true }
-            )
+            ActiveTabsContent(model: model)
 
             if !model.scanWarnings.isEmpty {
                 ScanWarningsView(warnings: model.scanWarnings)
@@ -45,55 +39,30 @@ struct ActiveTabsView: View {
             ToolbarItemGroup {
                 Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
                     .disabled(model.isRefreshing)
-                    .help("Refresh Tabs")
+                    .help("Refresh Tabs (⌘R)")
 
                 Button("Save Snapshot", systemImage: "archivebox", action: saveSnapshot)
                     .disabled(model.selectedOpenCount == 0)
-                    .help("Save Snapshot")
+                    .help("Save Snapshot (⌘S)")
 
                 OpenSelectedWithVeljaButton(
                     urls: model.selectedOpenURLs,
                     isOpening: model.isOpeningWithVelja,
-                    openURLs: openWithVelja
+                    request: model.requestOpenWithVeljaSelected
                 )
 
-                Button("Hibernate", systemImage: "moon.zzz.fill") {
-                    isConfirmingHibernate = true
-                }
+                Button("Hibernate", systemImage: "moon.zzz.fill", action: model.requestHibernateSelected)
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
                     .disabled(model.selectedOpenCount == 0)
-                    .help("Hibernate Tabs")
-                    .confirmationDialog(
-                        "Hibernate selected tabs?",
-                        isPresented: $isConfirmingHibernate,
-                        titleVisibility: .visible
-                    ) {
-                        Button(
-                            "Save and Close \(model.selectedOpenCount) Tabs",
-                            action: hibernate
-                        )
-                    } message: {
-                        Text("TabShelf saves the URLs first, then closes the selected browser tabs. Temporary YouTube queues that are not playlists cannot be preserved yet.")
-                    }
+                    .help("Hibernate Tabs (⇧⌘H)")
 
-                Button("Close Tabs", systemImage: "xmark.square", role: .destructive) {
-                    isConfirmingDelete = true
-                }
+                Button(
+                    "Close Tabs", systemImage: "xmark.square", role: .destructive,
+                    action: model.requestCloseSelected
+                )
                 .disabled(model.selectedOpenCount == 0)
-                .help("Close selected tabs without saving")
-                .confirmationDialog(
-                    "Close selected tabs in the browser?",
-                    isPresented: $isConfirmingDelete,
-                    titleVisibility: .visible
-                ) {
-                    Button(
-                        "Close \(model.selectedOpenCount) Tabs",
-                        action: deleteRecords
-                    )
-                } message: {
-                    Text("The selected tabs are closed in the browser without saving them to the shelf.")
-                }
+                .help("Close selected tabs without saving (⌘⌫)")
             }
         }
     }
@@ -106,9 +75,6 @@ struct ActiveTabsView: View {
         searchFocusRequest += 1
     }
 
-    private func openWithVelja(_ urls: [URL]) {
-        Task { await model.openWithVelja(urls) }
-    }
 
     private func autoRefresh() async {
         guard controlActiveState == .key else { return }
@@ -128,11 +94,5 @@ struct ActiveTabsView: View {
         Task { await model.saveSelectedSnapshot() }
     }
 
-    private func hibernate() {
-        Task { await model.hibernateSelectedTabs() }
-    }
 
-    private func deleteRecords() {
-        Task { await model.deleteSelectedTabs() }
-    }
 }

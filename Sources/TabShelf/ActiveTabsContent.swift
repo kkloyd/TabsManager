@@ -3,8 +3,6 @@ import TabShelfCore
 
 struct ActiveTabsContent: View {
     @Bindable var model: AppModel
-    let requestHibernate: () -> Void
-    let requestClose: () -> Void
     @FocusState private var listFocused: Bool
 
     var body: some View {
@@ -42,8 +40,7 @@ struct ActiveTabsContent: View {
                                 group: group,
                                 selectWindow: { model.selectOpenWindow(group.key) },
                                 saveWindow: { Task { await model.saveWindow(group.key) } },
-                                hibernateWindow: { Task { await model.hibernateWindow(group.key) } },
-                                totalTabCount: group.totalTabCount
+                                hibernateWindow: { model.requestHibernateWindow(group.key, tabCount: group.totalTabCount) }
                             )
                         }
                     }
@@ -100,12 +97,10 @@ struct ActiveTabsContent: View {
                 Task { await model.saveSnapshot(ids: ids) }
             }
             Button("Hibernate…", systemImage: "moon.zzz.fill") {
-                model.selectedOpenTabIDs = ids
-                requestHibernate()
+                model.requestHibernate(ids: ids)
             }
             Button("Close Tabs…", systemImage: "xmark.square") {
-                model.selectedOpenTabIDs = ids
-                requestClose()
+                model.requestCloseTabs(ids: ids)
             }
         }
     }

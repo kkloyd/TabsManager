@@ -134,6 +134,62 @@ struct AppModelPerformanceTests {
         #expect(model.isFilteringOpen)
     }
 
+    @Test
+    func requestsDoNothingWithEmptySelection() {
+        let model = AppModel()
+        model.requestHibernateSelected()
+        model.requestCloseSelected()
+        model.requestOpenAndRemoveSelected()
+        model.requestDeleteRecordsSelected()
+        model.requestOpenWithVeljaSelected()
+        #expect(model.pendingConfirmation == nil)
+    }
+
+    @Test
+    func requestsFreezeTheirTargets() {
+        let model = AppModel()
+        model.applyOpenSnapshot([tab("1", title: "A"), tab("2", title: "B", position: 2)])
+        model.selectAllOpenTabs()
+        let frozen = model.selectedOpenTabIDs
+        model.requestHibernateSelected()
+        model.clearOpenSelection()
+        guard case .hibernate(let ids)? = model.pendingConfirmation else {
+            Issue.record("expected a hibernate confirmation")
+            return
+        }
+        #expect(ids == frozen)
+        #expect(model.pendingConfirmation?.confirmLabel == "Save and Close 2 Tabs")
+        model.requestCloseTabs(ids: [model.openTabs[0].id])
+        #expect(model.pendingConfirmation?.confirmLabel == "Close 1 Tabs")
+        model.requestOpenWithVelja(urls: [URL(string: "https://a.com")!])
+        #expect(model.pendingConfirmation?.confirmLabel == "Open 1 Tabs")
+    }
+
+    @Test
+    func confirmingDeleteActsOnCapturedIDsNotLiveSelection() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = ArchiveRepository(fileURL: directory.appending(path: "archive.json"))
+        let records = [
+            ArchivedTab(openTab: tab("1", title: "A")),
+            ArchivedTab(openTab: tab("2", title: "B", position: 2))
+        ]
+        try await repository.save(records)
+        let model = AppModel(repository: repository)
+        await model.loadArchive()
+
+        model.selectedArchivedTabIDs = [records[0].id]
+        model.requestDeleteRecordsSelected()
+        let pending = try #require(model.pendingConfirmation)
+        model.selectedArchivedTabIDs = [records[1].id] // selection changes while dialog is open
+        await model.confirm(pending)
+
+        #expect(model.pendingConfirmation == nil)
+        #expect(model.archivedTabs.map(\.id) == [records[1].id])
+        #expect(model.selectedArchivedTabIDs == [records[1].id])
+        #expect(try await repository.load().map(\.id) == [records[1].id])
+    }
+
     private func tab(_ id: String, title: String, position: Int = 1, window: Int = 1) -> OpenTab {
         OpenTab(browser: .chromium, windowIndex: window, tabIndex: position,
                 title: title, url: URL(string: "https://example.com/\(id)")!, isActive: false,

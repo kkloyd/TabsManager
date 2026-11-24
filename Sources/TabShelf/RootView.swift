@@ -1,11 +1,9 @@
 import SwiftUI
 
 struct RootView: View {
-    @State private var model = AppModel()
+    @Bindable var model: AppModel
 
     var body: some View {
-        @Bindable var model = model
-
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
@@ -20,6 +18,21 @@ struct RootView: View {
             .navigationTitle(model.section.title)
         }
         .task(model.start)
+        .confirmationDialog(
+            model.pendingConfirmation?.title ?? "",
+            isPresented: Binding(
+                get: { model.pendingConfirmation != nil },
+                set: { if !$0 { model.pendingConfirmation = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: model.pendingConfirmation
+        ) { confirmation in
+            Button(confirmation.confirmLabel) {
+                Task { await model.confirm(confirmation) }
+            }
+        } message: { confirmation in
+            Text(confirmation.message)
+        }
         .alert(item: $model.alert) { alert in
             if let settingsURL = alert.settingsURL {
                 Alert(

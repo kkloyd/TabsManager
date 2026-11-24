@@ -41,6 +41,14 @@
 - The 5-second auto-refresh must not drop the selection or the list's keyboard focus.
 - With a search active, headers read "N selected · X of Y shown".
 
+## Shortcut checks
+
+- Check the View and Tabs menus: items are enabled only when something is selected, and each shown shortcut works (⌘1/⌘2, ⌘R, ⌘S, ⇧⌘H, ⌘⌫, ⇧⌘B, ⇧⌘C, ⇧⌘O; on Tab Shelf ⌘O, ⌥⌘O).
+- ⇧⌘H, ⌘⌫, ⇧⌘O, ⌥⌘O and Delete Records show the same dialog as the toolbar button; Cancel changes nothing.
+- Select tabs, press ⇧⌘H, then change the selection while the dialog is open and confirm: only the tabs that were selected when you pressed the shortcut are hibernated.
+- Click in the search field, type, press ⌘⌫: it deletes the text and does not close tabs.
+- Hover toolbar buttons: tooltips show their shortcuts.
+
 ## Search checks
 
 - Type `b:chrome`, `d:github.com`, `w:2`, `is:dup`, `is:active`, `is:yt`, `-word` and `"two words"` in both screens; results narrow as described in the README.

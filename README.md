@@ -40,6 +40,25 @@ Chromium-based browsers use stable tab IDs, so tab/window reordering and moving 
 - Right-click acts on the clicked row, or on the whole selection if the row is part of it.
 - Headers show "X of Y shown" while a search is active.
 
+## Menu shortcuts
+
+Every action is in the menu bar (View and Tabs menus). Destructive actions and Velja batches always ask first, from the toolbar, a shortcut or the right-click menu alike.
+
+| Key | Open Tabs | Tab Shelf |
+| --- | --- | --- |
+| ⌘1 / ⌘2 | Open Tabs / Tab Shelf | same |
+| ⌘R | Refresh | — |
+| ⌘S | Save Snapshot | — |
+| ⇧⌘H | Hibernate… | — |
+| ⌘⌫ | Close Tabs… | Delete Records… |
+| ⌘O | — | Restore |
+| ⌥⌘O | — | Open & Remove… |
+| ⇧⌘B | Select Background Tabs | — |
+| ⇧⌘C | Copy URLs | Copy URLs |
+| ⇧⌘O | Open with Velja… | Open with Velja… |
+
+⌘⌫ keeps deleting text while the search field is being edited.
+
 ## Search syntax
 
 Each screen keeps its own query. Words are matched separately in any order (`github pull`), ignoring case and accents. Use `"quoted phrase"` for an exact phrase and `-word` to exclude. Filters: `b:chrome` (browser, prefix match), `d:github.com` (site), `w:2` (window), `is:active`, `is:dup` (URL open more than once), `is:yt` (YouTube). Repeating a filter key matches either value (`w:1 w:2`); different filters must all match.

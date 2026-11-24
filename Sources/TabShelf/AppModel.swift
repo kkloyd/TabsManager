@@ -24,6 +24,7 @@ final class AppModel {
     var selectedOpenTabIDs: Set<OpenTab.ID> = []
     var selectedArchivedTabIDs: Set<ArchivedTab.ID> = []
     var alert: AppAlert?
+    var pendingConfirmation: PendingConfirmation?
     /// Bumped to ask the visible list to take keyboard focus (e.g. from the search field).
     private(set) var listFocusRequest = 0
 
@@ -393,8 +394,12 @@ final class AppModel {
     }
 
     func hibernateSelectedTabs() async {
-        let selectedTabs = openTabs.filter { selectedOpenTabIDs.contains($0.id) }
-        await saveSnapshot(of: selectedTabs, closeAfterSaving: true)
+        await hibernate(ids: selectedOpenTabIDs)
+    }
+
+    func hibernate(ids: Set<OpenTab.ID>) async {
+        let tabs = openTabs.filter { ids.contains($0.id) }
+        await saveSnapshot(of: tabs, closeAfterSaving: true)
     }
 
     func saveWindow(_ key: BrowserWindowKey) async {
@@ -500,8 +505,11 @@ final class AppModel {
     }
 
     func openAndRemoveSelectedTabs() async {
-        let selectedTabs = archivedTabs.filter { selectedArchivedTabIDs.contains($0.id) }
-        await openAndRemove(selectedTabs)
+        await openAndRemove(ids: selectedArchivedTabIDs)
+    }
+
+    func openAndRemove(ids: Set<ArchivedTab.ID>) async {
+        await openAndRemove(archivedTabs.filter { ids.contains($0.id) })
     }
 
     func openAndRemoveWindow(_ group: ArchivedWindowGroup) async {
@@ -538,7 +546,12 @@ final class AppModel {
     }
 
     func deleteSelectedTabs() async {
-        let selectedTabs = openTabs.filter { selectedOpenTabIDs.contains($0.id) }
+        await closeTabs(ids: selectedOpenTabIDs)
+    }
+
+    /// Closes tabs in the browser without saving them.
+    func closeTabs(ids: Set<OpenTab.ID>) async {
+        let selectedTabs = openTabs.filter { ids.contains($0.id) }
         guard !selectedTabs.isEmpty else { return }
 
         let selectedIDs = Set(selectedTabs.map(\.id))
@@ -575,12 +588,16 @@ final class AppModel {
     }
 
     func deleteSelectedArchiveTabs() async {
+        await deleteArchiveRecords(ids: selectedArchivedTabIDs)
+    }
+
+    func deleteArchiveRecords(ids: Set<ArchivedTab.ID>) async {
         let previousTabs = archivedTabs
-        archivedTabs.removeAll { selectedArchivedTabIDs.contains($0.id) }
+        archivedTabs.removeAll { ids.contains($0.id) }
 
         do {
             try await repository.save(archivedTabs)
-            selectedArchivedTabIDs.removeAll()
+            selectedArchivedTabIDs.subtract(ids)
             statusMessage = "Removed selected archive records"
         } catch {
             archivedTabs = previousTabs
@@ -598,5 +615,72 @@ final class AppModel {
 
     private func show(error: Error, title: String) {
         alert = AppAlert(title: title, message: error.localizedDescription)
+    }
+}
+
+// MARK: - Confirmation requests
+
+extension AppModel {
+    func requestHibernate(ids: Set<OpenTab.ID>) {
+        guard !ids.isEmpty else { return }
+        pendingConfirmation = .hibernate(ids: ids)
+    }
+
+    func requestHibernateSelected() { requestHibernate(ids: selectedOpenTabIDs) }
+
+    func requestCloseTabs(ids: Set<OpenTab.ID>) {
+        guard !ids.isEmpty else { return }
+        pendingConfirmation = .closeTabs(ids: ids)
+    }
+
+    func requestCloseSelected() { requestCloseTabs(ids: selectedOpenTabIDs) }
+
+    func requestHibernateWindow(_ key: BrowserWindowKey, tabCount: Int) {
+        guard tabCount > 0 else { return }
+        pendingConfirmation = .hibernateWindow(key, tabCount: tabCount)
+    }
+
+    func requestDeleteRecords(ids: Set<ArchivedTab.ID>) {
+        guard !ids.isEmpty else { return }
+        pendingConfirmation = .deleteRecords(ids: ids)
+    }
+
+    func requestDeleteRecordsSelected() { requestDeleteRecords(ids: selectedArchivedTabIDs) }
+
+    func requestOpenAndRemove(ids: Set<ArchivedTab.ID>) {
+        guard !ids.isEmpty else { return }
+        pendingConfirmation = .openAndRemove(ids: ids)
+    }
+
+    func requestOpenAndRemoveSelected() { requestOpenAndRemove(ids: selectedArchivedTabIDs) }
+
+    func requestOpenAndRemoveWindow(_ group: ArchivedWindowGroup) {
+        guard !group.tabs.isEmpty else { return }
+        pendingConfirmation = .openAndRemoveWindow(group)
+    }
+
+    /// Batch to Velja always asks first (a single-row action never does).
+    func requestOpenWithVelja(urls: [URL]) {
+        guard !urls.isEmpty, !isOpeningWithVelja else { return }
+        pendingConfirmation = .openWithVelja(urls: urls)
+    }
+
+    /// Toolbar and menu entry: the current screen's selection, frozen at request time.
+    func requestOpenWithVeljaSelected() {
+        requestOpenWithVelja(urls: section == .active ? selectedOpenURLs : selectedArchivedURLs)
+    }
+
+    /// Runs the confirmed action on the targets captured in the request.
+    func confirm(_ confirmation: PendingConfirmation) async {
+        pendingConfirmation = nil
+        switch confirmation {
+        case .hibernate(let ids): await hibernate(ids: ids)
+        case .closeTabs(let ids): await closeTabs(ids: ids)
+        case .hibernateWindow(let key, _): await hibernateWindow(key)
+        case .deleteRecords(let ids): await deleteArchiveRecords(ids: ids)
+        case .openAndRemove(let ids): await openAndRemove(ids: ids)
+        case .openAndRemoveWindow(let group): await openAndRemoveWindow(group)
+        case .openWithVelja(let urls): await openWithVelja(urls)
+        }
     }
 }

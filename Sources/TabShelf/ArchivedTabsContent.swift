@@ -3,8 +3,6 @@ import TabShelfCore
 
 struct ArchivedTabsContent: View {
     @Bindable var model: AppModel
-    let requestOpenAndRemove: () -> Void
-    let requestDelete: () -> Void
     @FocusState private var listFocused: Bool
 
     var body: some View {
@@ -27,7 +25,7 @@ struct ArchivedTabsContent: View {
                         ArchivedWindowHeader(
                             group: group,
                             selectWindow: { model.selectArchivedWindow(group) },
-                            openAndRemoveWindow: { Task { await model.openAndRemoveWindow(group) } }
+                            openAndRemoveWindow: { model.requestOpenAndRemoveWindow(group) }
                         )
                     }
                 }
@@ -81,12 +79,10 @@ struct ArchivedTabsContent: View {
             }
             Divider()
             Button("Open & Remove…", systemImage: "arrow.up.forward.app.fill") {
-                model.selectedArchivedTabIDs = ids
-                requestOpenAndRemove()
+                model.requestOpenAndRemove(ids: ids)
             }
             Button("Delete Records…", systemImage: "trash") {
-                model.selectedArchivedTabIDs = ids
-                requestDelete()
+                model.requestDeleteRecords(ids: ids)
             }
         }
     }
