@@ -1,0 +1,360 @@
+import Foundation
+
+public actor BrowserAutomation {
+    private nonisolated static let unitSeparator = Character(UnicodeScalar(31))
+    private nonisolated static let recordSeparator = Character(UnicodeScalar(30))
+
+    public init() {}
+
+    public func activate(_ tab: OpenTab) async throws {
+        var diagnostic = TabActivationDiagnostic(browser: tab.browser)
+        do {
+            let script = try TabActivationScript(tab: tab)
+            guard diagnostic.accessibilityAllowed else {
+                throw BrowserAutomationError.activationFailed(
+                    browser: tab.browser,
+                    message: "macOS has not approved this build of TabShelf for Accessibility. Quit TabShelf, remove its old entry in System Settings → Privacy & Security → Accessibility, add /Applications/TabShelf.app, and enable it. Then reopen TabShelf. This is needed to identify and focus windows on other Desktops."
+                )
+            }
+            diagnostic.beginStage("select-tab")
+            let result = runAppleScript(script.source, arguments: script.arguments)
+            diagnostic.scriptStatus = result.status
+            guard result.status == 0 else {
+                throw BrowserAutomationError.activationFailed(
+                    browser: tab.browser,
+                    message: result.error.isEmpty ? "Refresh Open Tabs and try again." : result.error
+                )
+            }
+            diagnostic.beginStage("parse-window")
+            let target = try BrowserWindowTarget.parse(result.output, browser: tab.browser)
+            try await BrowserWindowActivator.activate(browser: tab.browser, target: target, diagnostic: &diagnostic)
+            diagnostic.outcome = "success"
+            diagnostic.finishTiming()
+            _ = try? diagnostic.save()
+        } catch is CancellationError {
+            diagnostic.outcome = "cancelled"
+            diagnostic.finishTiming()
+            _ = try? diagnostic.save()
+            throw CancellationError()
+        } catch {
+            diagnostic.finishTiming()
+            throw TabActivationFailure(
+                diagnosticURL: try? diagnostic.save(),
+                needsAccessibility: !diagnostic.accessibilityAllowed,
+                message: error.localizedDescription
+            )
+        }
+    }
+
+    public func readTabs(from descriptors: [BrowserDescriptor]) async -> ([OpenTab], [String]) {
+        let readable = descriptors.filter(\.browser.supportsAppleScriptTabReading)
+
+        return await withTaskGroup(of: BrowserReadResult.self) { group in
+            for (order, descriptor) in readable.enumerated() {
+                group.addTask {
+                    guard !Task.isCancelled else {
+                        return BrowserReadResult(order: order, tabs: [], warning: nil)
+                    }
+                    do {
+                        return BrowserReadResult(
+                            order: order,
+                            tabs: try self.readTabs(from: descriptor),
+                            warning: nil
+                        )
+                    } catch {
+                        return BrowserReadResult(
+                            order: order,
+                            tabs: [],
+                            warning: error.localizedDescription
+                        )
+                    }
+                }
+            }
+
+            var results: [BrowserReadResult] = []
+            for await result in group {
+                results.append(result)
+            }
+            results.sort { $0.order < $1.order }
+            return (
+                results.flatMap(\.tabs),
+                results.compactMap(\.warning)
+            )
+        }
+    }
+
+    public func restore(_ tabs: [ArchivedTab]) -> [String] {
+        var warnings: [String] = []
+
+        for tab in tabs {
+            let result = runProcess(
+                executableURL: URL(filePath: "/usr/bin/open"),
+                arguments: ["-b", tab.browser.bundleIdentifier, tab.url.absoluteString]
+            )
+
+            if result.status != 0 {
+                warnings.append(
+                    BrowserAutomationError.restoreFailed(
+                        browser: tab.browser,
+                        message: result.error.isEmpty ? "Unknown error" : result.error
+                    ).localizedDescription
+                )
+            }
+        }
+
+        return warnings
+    }
+
+    public func close(
+        _ tabs: [OpenTab],
+        closingEntireWindows entireWindows: Set<BrowserWindowReference> = []
+    ) -> [String] {
+        let grouped = Dictionary(grouping: tabs) {
+            BrowserWindowReference(browser: $0.browser, windowIndex: $0.windowIndex)
+        }
+        var warnings: [String] = []
+
+        let orderedWindows = grouped.keys.sorted {
+            ($0.browser.displayName, -$0.windowIndex)
+                < ($1.browser.displayName, -$1.windowIndex)
+        }
+
+        for window in orderedWindows {
+            let browser = window.browser
+            guard browser.supportsAppleScriptTabReading else { continue }
+
+            if entireWindows.contains(window) {
+                let script = """
+                set targetWindowIndex to \(window.windowIndex)
+                tell application "\(browser.displayName)"
+                    close window targetWindowIndex
+                end tell
+                """
+                let result = runAppleScript(script)
+                if result.status != 0 {
+                    warnings.append(
+                        "Could not close Window \(window.windowIndex) in \(browser.displayName)."
+                    )
+                }
+                continue
+            }
+
+            let orderedTabs = grouped[window, default: []].sorted { $0.tabIndex > $1.tabIndex }
+            for tab in orderedTabs {
+                let action = browser == .safari ? "close" : "delete"
+                let script = """
+                set targetTabIndex to \(tab.tabIndex)
+                set targetWindowIndex to \(tab.windowIndex)
+                tell application "\(browser.displayName)"
+                    set targetWindow to window targetWindowIndex
+                    set targetTab to tab targetTabIndex of targetWindow
+                    tell targetTab to \(action)
+                end tell
+                """
+                let result = runAppleScript(script)
+                if result.status != 0 {
+                    warnings.append("Could not close ‘\(tab.title)’ in \(browser.displayName).")
+                }
+            }
+        }
+
+        return warnings
+    }
+
+    private nonisolated func readTabs(from descriptor: BrowserDescriptor) throws -> [OpenTab] {
+        let script = descriptor.browser == .safari
+            ? safariReadScript(appName: descriptor.appName)
+            : chromiumReadScript(appName: descriptor.appName)
+        let result = runAppleScript(script)
+
+        guard result.status == 0 else {
+            throw BrowserAutomationError.scriptFailed(
+                browser: descriptor.browser,
+                message: result.error.isEmpty ? "Unknown automation error" : result.error
+            )
+        }
+
+        return try parseTabs(result.output, browser: descriptor.browser)
+    }
+
+    nonisolated func parseTabs(_ output: String, browser: BrowserID) throws -> [OpenTab] {
+        guard !output.isEmpty else { return [] }
+
+        let records: [[Substring]]
+        if output.contains(Self.recordSeparator) {
+            records = output.split(separator: Self.recordSeparator).map {
+                $0.split(separator: Self.unitSeparator, omittingEmptySubsequences: false)
+            }
+        } else {
+            let fields = output.split(
+                separator: Self.unitSeparator,
+                omittingEmptySubsequences: false
+            )
+            guard fields.count.isMultiple(of: 7) else {
+                throw BrowserAutomationError.malformedResponse(browser: browser)
+            }
+            records = stride(from: 0, to: fields.count, by: 7).map {
+                Array(fields[$0 ..< $0 + 7])
+            }
+        }
+
+        return try records.map { fields in
+            guard fields.count == 7,
+                  let windowIndex = Int(fields[0]),
+                  let tabIndex = Int(fields[1]),
+                  !fields[5].isEmpty,
+                  browser == .safari || !fields[6].isEmpty,
+                  let url = URL(string: String(fields[4])) else {
+                throw BrowserAutomationError.malformedResponse(browser: browser)
+            }
+
+            return OpenTab(
+                browser: browser,
+                windowIndex: windowIndex,
+                tabIndex: tabIndex,
+                title: String(fields[3]),
+                url: url,
+                isActive: fields[2] == "1",
+                browserWindowID: String(fields[5]),
+                browserTabID: fields[6].isEmpty ? nil : String(fields[6])
+            )
+        }
+    }
+
+    nonisolated func chromiumReadScript(appName: String) -> String {
+        """
+        set unitSeparator to character id 31
+        set recordSeparator to character id 30
+        set collectedFields to {}
+
+        tell application "\(appName)"
+            repeat with windowIndex from 1 to count of windows
+                set browserWindow to window windowIndex
+                set activeIndex to active tab index of browserWindow
+                set windowID to id of browserWindow as text
+                set tabTitles to title of every tab of browserWindow
+                set tabURLs to URL of every tab of browserWindow
+                set tabIDs to id of every tab of browserWindow
+                repeat with tabIndex from 1 to count of tabTitles
+                    set activeFlag to "0"
+                    if tabIndex is activeIndex then set activeFlag to "1"
+                    set cleanTitle to my cleanText(item tabIndex of tabTitles as text, unitSeparator, recordSeparator)
+                    set cleanURL to my cleanText(item tabIndex of tabURLs as text, unitSeparator, recordSeparator)
+                    set end of collectedFields to windowIndex as text
+                    set end of collectedFields to tabIndex as text
+                    set end of collectedFields to activeFlag
+                    set end of collectedFields to cleanTitle
+                    set end of collectedFields to cleanURL
+                    set end of collectedFields to windowID
+                    set end of collectedFields to item tabIndex of tabIDs as text
+                end repeat
+            end repeat
+        end tell
+
+        return my joinText(collectedFields, unitSeparator)
+
+        on cleanText(sourceText, unitSeparator, recordSeparator)
+            if sourceText does not contain unitSeparator and sourceText does not contain recordSeparator then return sourceText
+            set sourceText to my replaceText(unitSeparator, " ", sourceText)
+            set sourceText to my replaceText(recordSeparator, " ", sourceText)
+            return sourceText
+        end cleanText
+
+        on replaceText(needle, replacement, sourceText)
+            set previousDelimiters to AppleScript's text item delimiters
+            set AppleScript's text item delimiters to needle
+            set sourceParts to text items of sourceText
+            set AppleScript's text item delimiters to replacement
+            set sourceText to sourceParts as text
+            set AppleScript's text item delimiters to previousDelimiters
+            return sourceText
+        end replaceText
+
+        on joinText(parts, delimiterText)
+            if (count of parts) is 0 then return ""
+            set previousDelimiters to AppleScript's text item delimiters
+            set AppleScript's text item delimiters to delimiterText
+            set joinedText to parts as text
+            set AppleScript's text item delimiters to previousDelimiters
+            return joinedText
+        end joinText
+        """
+    }
+
+    nonisolated func safariReadScript(appName: String) -> String {
+        """
+        set unitSeparator to character id 31
+        set recordSeparator to character id 30
+        set collectedFields to {}
+
+        tell application "\(appName)"
+            repeat with windowIndex from 1 to count of windows
+                set browserWindow to window windowIndex
+                set activeTab to current tab of browserWindow
+                set windowID to id of browserWindow as text
+                set tabNames to name of every tab of browserWindow
+                set tabURLs to URL of every tab of browserWindow
+                repeat with tabIndex from 1 to count of tabNames
+                    set browserTab to tab tabIndex of browserWindow
+                    set activeFlag to "0"
+                    if browserTab is activeTab then set activeFlag to "1"
+                    set cleanTitle to my cleanText(item tabIndex of tabNames as text, unitSeparator, recordSeparator)
+                    set cleanURL to my cleanText(item tabIndex of tabURLs as text, unitSeparator, recordSeparator)
+                    set end of collectedFields to windowIndex as text
+                    set end of collectedFields to tabIndex as text
+                    set end of collectedFields to activeFlag
+                    set end of collectedFields to cleanTitle
+                    set end of collectedFields to cleanURL
+                    set end of collectedFields to windowID
+                    set end of collectedFields to ""
+                end repeat
+            end repeat
+        end tell
+
+        return my joinText(collectedFields, unitSeparator)
+
+        on cleanText(sourceText, unitSeparator, recordSeparator)
+            if sourceText does not contain unitSeparator and sourceText does not contain recordSeparator then return sourceText
+            set sourceText to my replaceText(unitSeparator, " ", sourceText)
+            set sourceText to my replaceText(recordSeparator, " ", sourceText)
+            return sourceText
+        end cleanText
+
+        on replaceText(needle, replacement, sourceText)
+            set previousDelimiters to AppleScript's text item delimiters
+            set AppleScript's text item delimiters to needle
+            set sourceParts to text items of sourceText
+            set AppleScript's text item delimiters to replacement
+            set sourceText to sourceParts as text
+            set AppleScript's text item delimiters to previousDelimiters
+            return sourceText
+        end replaceText
+
+        on joinText(parts, delimiterText)
+            if (count of parts) is 0 then return ""
+            set previousDelimiters to AppleScript's text item delimiters
+            set AppleScript's text item delimiters to delimiterText
+            set joinedText to parts as text
+            set AppleScript's text item delimiters to previousDelimiters
+            return joinedText
+        end joinText
+        """
+    }
+
+    private nonisolated func runAppleScript(_ script: String, arguments: [String] = []) -> ProcessResult {
+        runProcess(
+            executableURL: URL(filePath: "/usr/bin/osascript"),
+            arguments: ["-e", script] + arguments
+        )
+    }
+
+    private nonisolated func runProcess(executableURL: URL, arguments: [String]) -> ProcessResult {
+        ProcessRunner.run(executableURL: executableURL, arguments: arguments)
+    }
+}
+
+private struct BrowserReadResult: Sendable {
+    let order: Int
+    let tabs: [OpenTab]
+    let warning: String?
+}

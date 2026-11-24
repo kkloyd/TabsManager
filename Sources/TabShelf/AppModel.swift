@@ -1,0 +1,602 @@
+import AppKit
+import Observation
+import SwiftUI
+import TabShelfCore
+
+@MainActor
+@Observable
+final class AppModel {
+    var section: AppSection = .active
+    var openSearchText = "" {
+        didSet {
+            guard openSearchText != oldValue else { return }
+            openQuery = TabSearchQuery(openSearchText)
+            filterOpenGroups()
+        }
+    }
+    var archivedSearchText = "" {
+        didSet {
+            guard archivedSearchText != oldValue else { return }
+            archivedQuery = TabSearchQuery(archivedSearchText)
+            filterArchivedGroups()
+        }
+    }
+    var selectedOpenTabIDs: Set<OpenTab.ID> = []
+    var selectedArchivedTabIDs: Set<ArchivedTab.ID> = []
+    var alert: AppAlert?
+    /// Bumped to ask the visible list to take keyboard focus (e.g. from the search field).
+    private(set) var listFocusRequest = 0
+
+    private(set) var openTabs: [OpenTab] = [] {
+        didSet {
+            if openTabs != oldValue { rebuildOpenGroups() }
+        }
+    }
+    private(set) var archivedTabs: [ArchivedTab] = [] {
+        didSet {
+            if archivedTabs != oldValue { rebuildArchivedGroups() }
+        }
+    }
+    private(set) var filteredOpenTabs: [OpenTab] = []
+    private(set) var filteredArchivedTabs: [ArchivedTab] = []
+    private(set) var openWindowGroups: [OpenWindowGroup] = []
+    private(set) var archivedWindowGroups: [ArchivedWindowGroup] = []
+    @ObservationIgnored private var allOpenGroups: [OpenWindowGroup] = []
+    @ObservationIgnored private var allArchivedGroups: [ArchivedWindowGroup] = []
+    @ObservationIgnored private var openQuery = TabSearchQuery()
+    @ObservationIgnored private var archivedQuery = TabSearchQuery()
+    @ObservationIgnored private(set) var openSearchIndex: [OpenTab.ID: TabSearchIndexEntry] = [:]
+    @ObservationIgnored private(set) var archivedSearchIndex: [ArchivedTab.ID: TabSearchIndexEntry] = [:]
+    @ObservationIgnored private(set) var openDuplicateURLs: Set<String> = []
+    @ObservationIgnored private(set) var archivedDuplicateURLs: Set<String> = []
+    private(set) var runningBrowsers: [BrowserDescriptor] = []
+    private(set) var scanWarnings: [String] = []
+    private(set) var isRefreshing = false
+    private(set) var isOpeningWithVelja = false
+    private(set) var isShowingTab = false
+    private(set) var statusMessage = "Ready"
+
+    private let automation: BrowserAutomation
+    private let repository: ArchiveRepository
+
+    init(
+        automation: BrowserAutomation = BrowserAutomation(),
+        repository: ArchiveRepository = ArchiveRepository()
+    ) {
+        self.automation = automation
+        self.repository = repository
+    }
+
+    private func rebuildOpenGroups() {
+        openSearchIndex = Dictionary(
+            openTabs.map { ($0.id, TabSearch.entry(for: $0)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        openDuplicateURLs = DuplicateFinder.duplicateURLs(in: openTabs)
+        let groups = Dictionary(grouping: openTabs) {
+            BrowserWindowKey(browser: $0.browser, windowIndex: $0.windowIndex)
+        }
+
+        allOpenGroups = groups.map { key, tabs in
+            OpenWindowGroup(
+                key: key, browserWindowID: tabs.first?.browserWindowID,
+                tabs: tabs.sorted { $0.tabIndex < $1.tabIndex }, totalTabCount: tabs.count
+            )
+        }
+        .sorted {
+            ($0.key.browser.displayName, $0.key.windowIndex)
+                < ($1.key.browser.displayName, $1.key.windowIndex)
+        }
+        filterOpenGroups()
+    }
+
+    private func rebuildArchivedGroups() {
+        archivedSearchIndex = Dictionary(
+            archivedTabs.map { ($0.id, TabSearch.entry(for: $0)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        archivedDuplicateURLs = DuplicateFinder.duplicateURLs(in: archivedTabs)
+        struct GroupKey: Hashable {
+            let snapshotID: UUID?
+            let browser: BrowserID
+            let windowIndex: Int
+        }
+
+        let groups = Dictionary(grouping: archivedTabs) {
+            GroupKey(
+                snapshotID: $0.snapshotID,
+                browser: $0.browser,
+                windowIndex: $0.originalWindowIndex
+            )
+        }
+
+        allArchivedGroups = groups.map { key, tabs in
+            ArchivedWindowGroup(
+                snapshotID: key.snapshotID,
+                browser: key.browser,
+                windowIndex: key.windowIndex,
+                tabs: tabs.sorted { $0.originalTabIndex < $1.originalTabIndex }
+            )
+        }
+        .sorted {
+            let leftDate = $0.tabs.first?.archivedAt ?? .distantPast
+            let rightDate = $1.tabs.first?.archivedAt ?? .distantPast
+            return leftDate == rightDate ? $0.id < $1.id : leftDate > rightDate
+        }
+        filterArchivedGroups()
+    }
+
+    private func filterOpenGroups() {
+        let query = openQuery
+        openWindowGroups = query.isEmpty ? allOpenGroups : allOpenGroups.compactMap { group in
+            let tabs = group.tabs.filter { tab in
+                TabSearch.matches(
+                    openSearchIndex[tab.id] ?? TabSearch.entry(for: tab),
+                    tab: tab, query: query, duplicateURLs: openDuplicateURLs
+                )
+            }
+            guard !tabs.isEmpty else { return nil }
+            return OpenWindowGroup(
+                key: group.key, browserWindowID: group.browserWindowID,
+                tabs: tabs, totalTabCount: group.totalTabCount
+            )
+        }
+        filteredOpenTabs = openWindowGroups.flatMap(\.tabs)
+    }
+
+    private func filterArchivedGroups() {
+        let query = archivedQuery
+        archivedWindowGroups = query.isEmpty ? allArchivedGroups : allArchivedGroups.compactMap { group in
+            let tabs = group.tabs.filter { tab in
+                TabSearch.matches(
+                    archivedSearchIndex[tab.id] ?? TabSearch.entry(for: tab),
+                    tab: tab, query: query, duplicateURLs: archivedDuplicateURLs
+                )
+            }
+            guard !tabs.isEmpty else { return nil }
+            return ArchivedWindowGroup(
+                snapshotID: group.snapshotID, browser: group.browser,
+                windowIndex: group.windowIndex, tabs: tabs
+            )
+        }
+        filteredArchivedTabs = archivedWindowGroups.flatMap(\.tabs)
+    }
+
+    /// True when the search box holds a real query (not just whitespace).
+    var isFilteringOpen: Bool {
+        !openSearchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    var isFilteringArchived: Bool {
+        !archivedSearchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var selectedOpenCount: Int { selectedOpenTabIDs.count }
+    var selectedArchivedCount: Int { selectedArchivedTabIDs.count }
+
+    var selectedOpenURLs: [URL] {
+        openTabs.filter { selectedOpenTabIDs.contains($0.id) }.map(\.url)
+    }
+
+    var selectedArchivedURLs: [URL] {
+        archivedTabs.filter { selectedArchivedTabIDs.contains($0.id) }.map(\.url)
+    }
+
+    func copyURL(_ url: URL) {
+        copyURLs([url])
+    }
+
+    func copyURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        if NSPasteboard.general.setString(
+            urls.map(\.absoluteString).joined(separator: "\n"), forType: .string
+        ) {
+            statusMessage = urls.count == 1 ? "Copied URL" : "Copied \(urls.count) URLs"
+        } else {
+            alert = AppAlert(title: "Could not copy URL", message: "The clipboard could not be updated. Please try again.")
+        }
+    }
+
+    func requestListFocus() {
+        listFocusRequest += 1
+    }
+
+    func openTab(id: OpenTab.ID) -> OpenTab? {
+        openTabs.first { $0.id == id }
+    }
+
+    func openURLs(for ids: Set<OpenTab.ID>) -> [URL] {
+        openTabs.filter { ids.contains($0.id) }.map(\.url)
+    }
+
+    func archivedURLs(for ids: Set<ArchivedTab.ID>) -> [URL] {
+        archivedTabs.filter { ids.contains($0.id) }.map(\.url)
+    }
+
+    /// Search ↓: select the first result when nothing is selected, then focus the list.
+    func moveFromOpenSearchToList() {
+        if selectedOpenTabIDs.isEmpty, let first = filteredOpenTabs.first {
+            selectedOpenTabIDs = [first.id]
+        }
+        requestListFocus()
+    }
+
+    func moveFromArchivedSearchToList() {
+        if selectedArchivedTabIDs.isEmpty, let first = filteredArchivedTabs.first {
+            selectedArchivedTabIDs = [first.id]
+        }
+        requestListFocus()
+    }
+
+    /// Search Return: show the top open-tab result.
+    func showFirstOpenResult() async {
+        guard let first = filteredOpenTabs.first else { return }
+        await showTab(first)
+    }
+
+    /// Search Return: restore the top archived result.
+    func restoreFirstArchivedResult() async {
+        guard let first = filteredArchivedTabs.first else { return }
+        await restore(ids: [first.id])
+    }
+
+    func showTab(_ tab: OpenTab) async {
+        guard !isShowingTab else { return }
+        isShowingTab = true
+        defer { isShowingTab = false }
+
+        do {
+            try await automation.activate(tab)
+            statusMessage = "Showing tab in \(tab.browser.displayName)"
+        } catch {
+            let failure = error as? TabActivationFailure
+            alert = AppAlert(
+                title: "Could not show tab", message: error.localizedDescription,
+                diagnosticURL: failure?.diagnosticURL,
+                settingsURL: failure?.needsAccessibility == true
+                    ? URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") : nil
+            )
+        }
+    }
+
+    func openWithVelja(_ urls: [URL]) async {
+        guard !urls.isEmpty, !isOpeningWithVelja else { return }
+        isOpeningWithVelja = true
+        defer { isOpeningWithVelja = false }
+
+        do {
+            let request = try VeljaRequest.openURL(for: urls)
+            guard let applicationURL = NSWorkspace.shared.urlForApplication(
+                withBundleIdentifier: VeljaRequest.bundleIdentifier
+            ) else {
+                alert = AppAlert(
+                    title: "Velja not found",
+                    message: "Install Velja in Applications and launch it once, then try again. No links were sent."
+                )
+                return
+            }
+
+            _ = try await NSWorkspace.shared.open(
+                [request],
+                withApplicationAt: applicationURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+            // Handoff does not prove the user picked a browser: never delete archive records.
+            statusMessage = "Sent \(urls.count) links to Velja. Choose a browser there."
+        } catch {
+            show(error: error, title: "Could not open with Velja")
+        }
+    }
+
+    func start() async {
+        await loadArchive()
+        await refreshTabs()
+    }
+
+    func refreshTabs(preserveExistingIfEmpty: Bool = false) async {
+        guard !isRefreshing else { return }
+
+        isRefreshing = true
+        defer {
+            isRefreshing = false
+            if Task.isCancelled && statusMessage == "Reading tabs…" {
+                statusMessage = "Found \(openTabs.count) open tabs"
+            }
+        }
+        statusMessage = "Reading tabs…"
+        let existingTabs = openTabs
+
+        let runningBundleIDs = Set(
+            NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+        )
+        runningBrowsers = BrowserID.allCases
+            .filter { runningBundleIDs.contains($0.bundleIdentifier) }
+            .map(BrowserDescriptor.init)
+
+        let readableBrowsers = runningBrowsers.filter(\.browser.supportsAppleScriptTabReading)
+        let result = await automation.readTabs(from: readableBrowsers)
+        guard !Task.isCancelled else { return }
+        if !(preserveExistingIfEmpty && result.0.isEmpty && !existingTabs.isEmpty) {
+            applyOpenSnapshot(result.0)
+        }
+        scanWarnings = result.1
+        if runningBrowsers.contains(where: { $0.browser == .firefox }) {
+            scanWarnings.append(
+                "Firefox is running, but reading its tabs requires the planned Firefox bridge."
+            )
+        }
+        statusMessage = "Found \(openTabs.count) open tabs"
+    }
+
+    func applyOpenSnapshot(_ tabs: [OpenTab]) {
+        openTabs = TabIdentity.preservingIDs(in: tabs, from: openTabs).sorted {
+            ($0.browser.displayName, $0.windowIndex, $0.tabIndex)
+                < ($1.browser.displayName, $1.windowIndex, $1.tabIndex)
+        }
+        selectedOpenTabIDs = selectedOpenTabIDs.intersection(openTabs.map(\.id))
+    }
+
+    func toggleOpenTab(_ id: OpenTab.ID) {
+        if selectedOpenTabIDs.contains(id) {
+            selectedOpenTabIDs.remove(id)
+        } else {
+            selectedOpenTabIDs.insert(id)
+        }
+    }
+
+    func toggleArchivedTab(_ id: ArchivedTab.ID) {
+        if selectedArchivedTabIDs.contains(id) {
+            selectedArchivedTabIDs.remove(id)
+        } else {
+            selectedArchivedTabIDs.insert(id)
+        }
+    }
+
+    func selectAllOpenTabs() {
+        selectedOpenTabIDs = Set(filteredOpenTabs.map(\.id))
+    }
+
+    func selectBackgroundTabs() {
+        selectedOpenTabIDs = Set(filteredOpenTabs.filter { !$0.isActive }.map(\.id))
+    }
+
+    func selectOpenWindow(_ key: BrowserWindowKey) {
+        let windowTabIDs = filteredOpenTabs
+            .filter { $0.browser == key.browser && $0.windowIndex == key.windowIndex }
+            .map(\.id)
+        selectedOpenTabIDs.formUnion(windowTabIDs)
+    }
+
+    func clearOpenSelection() {
+        selectedOpenTabIDs.removeAll()
+    }
+
+    func selectAllArchivedTabs() {
+        selectedArchivedTabIDs = Set(filteredArchivedTabs.map(\.id))
+    }
+
+    func clearArchivedSelection() {
+        selectedArchivedTabIDs.removeAll()
+    }
+
+    func selectArchivedWindow(_ group: ArchivedWindowGroup) {
+        selectedArchivedTabIDs.formUnion(group.tabs.map(\.id))
+    }
+
+    func saveSelectedSnapshot() async {
+        await saveSnapshot(ids: selectedOpenTabIDs)
+    }
+
+    func saveSnapshot(ids: Set<OpenTab.ID>) async {
+        let tabs = openTabs.filter { ids.contains($0.id) }
+        await saveSnapshot(of: tabs, closeAfterSaving: false)
+    }
+
+    func hibernateSelectedTabs() async {
+        let selectedTabs = openTabs.filter { selectedOpenTabIDs.contains($0.id) }
+        await saveSnapshot(of: selectedTabs, closeAfterSaving: true)
+    }
+
+    func saveWindow(_ key: BrowserWindowKey) async {
+        let windowTabs = openTabs.filter {
+            $0.browser == key.browser && $0.windowIndex == key.windowIndex
+        }
+        await saveSnapshot(of: windowTabs, closeAfterSaving: false)
+    }
+
+    func hibernateWindow(_ key: BrowserWindowKey) async {
+        let windowTabs = openTabs.filter {
+            $0.browser == key.browser && $0.windowIndex == key.windowIndex
+        }
+        await saveSnapshot(of: windowTabs, closeAfterSaving: true)
+    }
+
+    func openTabCount(in key: BrowserWindowKey) -> Int {
+        openTabs.count {
+            $0.browser == key.browser && $0.windowIndex == key.windowIndex
+        }
+    }
+
+    private func saveSnapshot(
+        of selectedTabs: [OpenTab],
+        closeAfterSaving: Bool
+    ) async {
+        guard !selectedTabs.isEmpty else { return }
+
+        let snapshotID = UUID()
+        let archivedAt = Date.now
+        let newArchiveTabs = selectedTabs.map {
+            ArchivedTab(openTab: $0, archivedAt: archivedAt, snapshotID: snapshotID)
+        }
+        let previousArchiveTabs = archivedTabs
+        let replacedCount = archivedTabs.count { archivedTab in
+            selectedTabs.contains { archivedTab.matches($0) }
+        }
+        let retainedTabs = archivedTabs.filter { archivedTab in
+            !selectedTabs.contains { archivedTab.matches($0) }
+        }
+        archivedTabs = newArchiveTabs + retainedTabs
+
+        do {
+            try await repository.save(archivedTabs)
+            let addedCount = newArchiveTabs.count - replacedCount
+            if closeAfterSaving {
+                let selectedIDs = Set(selectedTabs.map(\.id))
+                let entireWindows = Set(
+                    Dictionary(grouping: openTabs) {
+                        BrowserWindowReference(
+                            browser: $0.browser,
+                            windowIndex: $0.windowIndex
+                        )
+                    }
+                    .compactMap { window, tabs in
+                        tabs.allSatisfy { selectedIDs.contains($0.id) } ? window : nil
+                    }
+                )
+                let warnings = await automation.close(
+                    selectedTabs,
+                    closingEntireWindows: entireWindows
+                )
+                selectedOpenTabIDs.subtract(selectedTabs.map(\.id))
+
+                if warnings.isEmpty {
+                    let closedTabIDs = Set(selectedTabs.map(\.id))
+                    openTabs.removeAll { closedTabIDs.contains($0.id) }
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
+                    statusMessage = "Hibernated \(selectedTabs.count) tabs"
+                } else {
+                    await refreshTabs(preserveExistingIfEmpty: true)
+                    alert = AppAlert(
+                        title: "Some tabs stayed open",
+                        message: warnings.joined(separator: "\n")
+                    )
+                }
+            } else {
+                statusMessage = "Saved \(addedCount) new tabs and updated \(replacedCount). No browser tabs were closed."
+                selectedOpenTabIDs.subtract(selectedTabs.map(\.id))
+            }
+        } catch {
+            archivedTabs = previousArchiveTabs
+            show(error: error, title: "Could not save snapshot")
+        }
+    }
+
+    func restoreSelectedTabs() async {
+        await restore(ids: selectedArchivedTabIDs)
+    }
+
+    func restore(ids: Set<ArchivedTab.ID>) async {
+        let tabs = archivedTabs.filter { ids.contains($0.id) }
+        guard !tabs.isEmpty else { return }
+
+        let warnings = await automation.restore(tabs)
+        selectedArchivedTabIDs.subtract(ids)
+        statusMessage = "Opened \(tabs.count) archived tabs"
+
+        if !warnings.isEmpty {
+            alert = AppAlert(title: "Some tabs could not be restored", message: warnings.joined(separator: "\n"))
+        }
+    }
+
+    func openAndRemoveSelectedTabs() async {
+        let selectedTabs = archivedTabs.filter { selectedArchivedTabIDs.contains($0.id) }
+        await openAndRemove(selectedTabs)
+    }
+
+    func openAndRemoveWindow(_ group: ArchivedWindowGroup) async {
+        await openAndRemove(group.tabs)
+    }
+
+    private func openAndRemove(_ tabs: [ArchivedTab]) async {
+        guard !tabs.isEmpty else { return }
+
+        let warnings = await automation.restore(tabs)
+        guard warnings.isEmpty else {
+            alert = AppAlert(
+                title: "Archive records were kept",
+                message: "Some tabs could not be opened, so none of the selected records were removed.\n\n\(warnings.joined(separator: "\n"))"
+            )
+            return
+        }
+
+        let previousTabs = archivedTabs
+        let openedTabIDs = Set(tabs.map(\.id))
+        archivedTabs.removeAll { openedTabIDs.contains($0.id) }
+
+        do {
+            try await repository.save(archivedTabs)
+            selectedArchivedTabIDs.subtract(openedTabIDs)
+            statusMessage = "Opened and removed \(tabs.count) archived tabs"
+        } catch {
+            archivedTabs = previousTabs
+            show(
+                error: error,
+                title: "Tabs opened, but archive records were kept"
+            )
+        }
+    }
+
+    func deleteSelectedTabs() async {
+        let selectedTabs = openTabs.filter { selectedOpenTabIDs.contains($0.id) }
+        guard !selectedTabs.isEmpty else { return }
+
+        let selectedIDs = Set(selectedTabs.map(\.id))
+        let entireWindows = Set(
+            Dictionary(grouping: openTabs) {
+                BrowserWindowReference(
+                    browser: $0.browser,
+                    windowIndex: $0.windowIndex
+                )
+            }
+            .compactMap { window, tabs in
+                tabs.allSatisfy { selectedIDs.contains($0.id) } ? window : nil
+            }
+        )
+        let warnings = await automation.close(
+            selectedTabs,
+            closingEntireWindows: entireWindows
+        )
+        selectedOpenTabIDs.subtract(selectedTabs.map(\.id))
+
+        if warnings.isEmpty {
+            let closedTabIDs = Set(selectedTabs.map(\.id))
+            openTabs.removeAll { closedTabIDs.contains($0.id) }
+            try? await Task.sleep(for: .milliseconds(300))
+            await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
+            statusMessage = "Closed \(selectedTabs.count) tabs in the browser"
+        } else {
+            await refreshTabs(preserveExistingIfEmpty: true)
+            alert = AppAlert(
+                title: "Some tabs stayed open",
+                message: warnings.joined(separator: "\n")
+            )
+        }
+    }
+
+    func deleteSelectedArchiveTabs() async {
+        let previousTabs = archivedTabs
+        archivedTabs.removeAll { selectedArchivedTabIDs.contains($0.id) }
+
+        do {
+            try await repository.save(archivedTabs)
+            selectedArchivedTabIDs.removeAll()
+            statusMessage = "Removed selected archive records"
+        } catch {
+            archivedTabs = previousTabs
+            show(error: error, title: "Could not update the archive")
+        }
+    }
+
+    func loadArchive() async {
+        do {
+            archivedTabs = try await repository.load().sorted { $0.archivedAt > $1.archivedAt }
+        } catch {
+            show(error: error, title: "Could not load the archive")
+        }
+    }
+
+    private func show(error: Error, title: String) {
+        alert = AppAlert(title: title, message: error.localizedDescription)
+    }
+}

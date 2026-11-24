@@ -1,0 +1,58 @@
+# TabShelf
+
+TabShelf is a local-first macOS tab shelf. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser.
+
+## Hibernate
+
+The **Hibernate** action saves selected tabs locally, then closes them to release browser memory. **Save Snapshot** saves the same records without closing browser tabs.
+
+## Supported in this MVP
+
+- Read tabs: Safari, Google Chrome, Chromium, Helium, Microsoft Edge, Brave, Vivaldi, and Opera.
+- Restore saved URLs: all listed browsers plus Firefox.
+- Firefox tab reading: requires the planned browser bridge because Firefox does not expose an AppleScript tab dictionary.
+- YouTube: saves video, playlist, and timestamp information already present in the URL. Reading an ad-hoc queue requires the planned browser bridge.
+- Browser windows are shown as groups. A whole window can be selected or saved with one action.
+- Open tabs refresh automatically every five seconds while the TabShelf window is focused and the Open Tabs screen is visible.
+- Hibernating every tab in a window closes the browser window itself.
+
+macOS asks for Automation permission the first time TabShelf reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
+
+## Copy links and choose another browser
+
+Both Open Tabs and Tab Shelf have row buttons and right-click actions for **Copy URL** and **Open with Velja**. Copy preserves the complete URL. Opening one row goes directly to Velja's browser picker; the toolbar action asks for confirmation before sending the selected batch.
+
+This uses [Velja's documented URL scheme](https://sindresorhus.com/velja#scripting), including repeated `url` parameters and the `prompt` flag. Velja must already be installed; no default-browser changes or browser extensions are needed. Only HTTP/HTTPS links are sent. Original tabs, selections, and saved records are kept even if the picker is cancelled.
+
+## Show an existing tab
+
+In **Open Tabs**, use the row's **Show Tab** button to select that existing tab in its browser and bring its window forward, switching to the Desktop containing that window. Right-click **Show Tab** does the same. The title and URL are not clickable, so reading or selecting them cannot switch apps. This does not open a duplicate, change selections, or modify the archive; the checkbox still selects tabs for bulk actions.
+
+Search is centered in the main toolbar on both screens and receives focus with **Command-F**. Its width stays fixed when focused or typing and compresses only when window space is limited. Open-window headers provide separate **Save Window** and red **Hibernate Window** actions. Hibernating a window confirms the full tab count, saves every tab—including tabs hidden by search—and closes the browser window.
+
+Chromium-based browsers use stable tab IDs, so tab/window reordering and moving a tab between windows are supported. Safari exposes only a window ID and tab positions: TabShelf matches a unique URL within the original window and reports an error if the URL is ambiguous or no longer there. Refresh after moving a Safari tab to another window or navigating it. Firefox still requires the planned tab bridge.
+
+## Keyboard
+
+- **↑ ↓**, **⇧↑ ⇧↓**, **⌘A** move, extend and select in either list; **Esc** clears the selection; **⌘C** copies the selected URLs.
+- **Return** or double-click shows the selected tab (Open Tabs, exactly one selected) or restores the selected records (Tab Shelf).
+- In search: **↓** moves into the list (selecting the first result if nothing is selected), **Return** shows or restores the top result, **Esc** clears the query, and **Esc** on an empty query moves to the list.
+- Right-click acts on the clicked row, or on the whole selection if the row is part of it.
+- Headers show "X of Y shown" while a search is active.
+
+## Search syntax
+
+Each screen keeps its own query. Words are matched separately in any order (`github pull`), ignoring case and accents. Use `"quoted phrase"` for an exact phrase and `-word` to exclude. Filters: `b:chrome` (browser, prefix match), `d:github.com` (site), `w:2` (window), `is:active`, `is:dup` (URL open more than once), `is:yt` (YouTube). Repeating a filter key matches either value (`w:1 w:2`); different filters must all match.
+
+## Develop
+
+```sh
+swift test
+swift run TabShelf
+```
+
+Show Tab requires TabShelf to be enabled in System Settings → Privacy & Security → Accessibility. Quit and reopen TabShelf after enabling it. The shared window activator combines native window IDs, live window and tab titles, and bounds across Desktops; Screen Recording is not required. Accessibility labels can add the browser and profile to the live tab title; TabShelf recognizes those labels even when the browser window has a custom name. If two windows still have matching titles and bounds, TabShelf reports an ambiguity instead of choosing an arbitrary window.
+
+Every Show Tab attempt replaces `~/Library/Application Support/TabShelf/Logs/show-tab.json` with a local diagnostic report: permissions, window bounds, title lengths, matching results, activation return codes, and Desktop/focus verification. URLs, title text, and AppleScript output are excluded. Errors include an **Open Log** button; missing Accessibility permission also offers **Open Settings**.
+
+Local ad-hoc builds change signing identity after rebuilding. If Accessibility is enabled but the diagnostic says it is denied, quit TabShelf, remove its old Accessibility entry, add `/Applications/TabShelf.app`, enable it, and reopen. Sign distributed updates with the same certificate to preserve their designated signing requirement.
