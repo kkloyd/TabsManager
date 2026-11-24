@@ -40,6 +40,10 @@ Chromium-based browsers use stable tab IDs, so tab/window reordering and moving 
 - Right-click acts on the clicked row, or on the whole selection if the row is part of it.
 - Headers show "X of Y shown" while a search is active.
 
+## Duplicates and websites
+
+**Duplicates** (⌘D) selects every extra copy of a URL open more than once among the tabs currently shown, keeping one of each (the active tab if there is one, otherwise the first). Review the selection, then Close Tabs. **Group by Website** lists tabs under their site (`www.` ignored; non-web URLs under "Other"), biggest sites first, with a **Select Site** button; the choice is remembered. Right-click → **Select Same Website** adds all shown tabs on the same site(s) as the clicked tabs. Window-level actions (Save Window, Hibernate Window) exist only in window grouping.
+
 ## Menu shortcuts
 
 Every action is in the menu bar (View and Tabs menus). Destructive actions and Velja batches always ask first, from the toolbar, a shortcut or the right-click menu alike.
@@ -53,6 +57,8 @@ Every action is in the menu bar (View and Tabs menus). Destructive actions and V
 | ⌘⌫ | Close Tabs… | Delete Records… |
 | ⌘O | — | Restore |
 | ⌥⌘O | — | Open & Remove… |
+| ⌘D | Select Duplicates | — |
+| ⌥⌘1 / ⌥⌘2 | Group by Window / Website | — |
 | ⇧⌘B | Select Background Tabs | — |
 | ⇧⌘C | Copy URLs | Copy URLs |
 | ⇧⌘O | Open with Velja… | Open with Velja… |

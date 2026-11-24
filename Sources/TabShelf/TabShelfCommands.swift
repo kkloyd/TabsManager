@@ -20,6 +20,13 @@ struct TabShelfCommands: Commands {
             Button("Tab Shelf") { model.section = .archived }
                 .keyboardShortcut("2", modifiers: .command)
             Divider()
+            Button("Group by Window") { model.openGrouping = .window }
+                .keyboardShortcut("1", modifiers: [.command, .option])
+                .disabled(model.section != .active)
+            Button("Group by Website") { model.openGrouping = .website }
+                .keyboardShortcut("2", modifiers: [.command, .option])
+                .disabled(model.section != .active)
+            Divider()
             Button("Refresh") { Task { await model.refreshTabs() } }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(model.section != .active || model.isRefreshing)
@@ -63,6 +70,8 @@ struct TabShelfCommands: Commands {
 
         Divider()
 
+        Button("Select Duplicates") { model.selectDuplicateOpenTabs() }
+            .keyboardShortcut("d", modifiers: .command)
         Button("Select Background Tabs") { model.selectBackgroundTabs() }
             .keyboardShortcut("b", modifiers: [.command, .shift])
         Button("Clear Selection") { model.clearOpenSelection() }

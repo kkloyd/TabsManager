@@ -15,8 +15,17 @@ struct ActiveTabsHeader: View {
 
             Spacer()
 
+            Picker("Group by", selection: $model.openGrouping) {
+                ForEach(OpenGrouping.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Group tabs by window or website (⌥⌘1 / ⌥⌘2)")
+
+            Button("Duplicates", action: model.selectDuplicateOpenTabs)
+                .help("Select extra copies of duplicate tabs, keeping one of each (⌘D)")
             Button("Background Tabs", action: model.selectBackgroundTabs)
-                .help("Background Tabs")
+                .help("Select Background Tabs (⇧⌘B)")
             Button("Select All", action: model.selectAllOpenTabs)
                 .help("Select All")
             Button("Clear", action: model.clearOpenSelection)

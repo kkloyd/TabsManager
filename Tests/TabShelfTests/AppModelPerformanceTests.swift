@@ -190,6 +190,64 @@ struct AppModelPerformanceTests {
         #expect(try await repository.load().map(\.id) == [records[1].id])
     }
 
+    @Test
+    func selectDuplicatesKeepsOneCopyAndRespectsSearch() {
+        let model = AppModel()
+        model.applyOpenSnapshot([
+            site("a", "https://a.com/x", position: 1), site("b", "https://a.com/x", position: 2),
+            site("c", "https://b.com/y", position: 3), site("d", "https://b.com/y", position: 4),
+            site("e", "https://c.com", position: 5)
+        ])
+        model.selectDuplicateOpenTabs()
+        #expect(model.selectedOpenCount == 2)
+        #expect(Set(model.openURLs(for: model.selectedOpenTabIDs).map(\.absoluteString)) == ["https://a.com/x", "https://b.com/y"])
+        model.openSearchText = "a.com"
+        model.selectDuplicateOpenTabs()
+        #expect(model.selectedOpenCount == 1)
+        model.openSearchText = "c.com"
+        model.selectDuplicateOpenTabs()
+        #expect(model.selectedOpenCount == 0)
+    }
+
+    @Test
+    func siteGroupsSortByCountThenHostAndFollowSearch() {
+        let model = AppModel()
+        model.applyOpenSnapshot([
+            site("1", "https://www.zeta.com/1", position: 1), site("2", "https://alpha.com/2", position: 2),
+            site("3", "https://zeta.com/3", position: 3), site("4", "chrome://newtab", position: 4),
+            site("5", "https://beta.com/5", position: 5)
+        ])
+        #expect(model.openSiteGroups.map(\.host) == ["zeta.com", "alpha.com", "beta.com", "Other"])
+        #expect(model.openSiteGroups[0].tabs.count == 2)
+        model.openSearchText = "alpha"
+        #expect(model.openSiteGroups.map(\.host) == ["alpha.com"])
+    }
+
+    @Test
+    func groupingSwitchKeepsSelectionAndSameWebsiteSelectsShownTabs() {
+        defer { UserDefaults.standard.removeObject(forKey: "openGrouping") }
+        let model = AppModel()
+        model.applyOpenSnapshot([
+            site("1", "https://a.com/1", position: 1), site("2", "https://a.com/2", position: 2),
+            site("3", "https://b.com/3", position: 3)
+        ])
+        model.selectedOpenTabIDs = [model.openTabs[2].id]
+        model.openGrouping = .website
+        #expect(model.selectedOpenTabIDs == [model.openTabs[2].id])
+        model.selectSameWebsite(as: [model.openTabs[0].id])
+        #expect(model.selectedOpenCount == 3)
+        model.clearOpenSelection()
+        model.openSearchText = "a.com/1"
+        model.selectSameWebsite(as: [model.openTabs[0].id])
+        #expect(model.selectedOpenTabIDs == [model.openTabs[0].id]) // hidden a.com/2 is not added
+    }
+
+    private func site(_ id: String, _ url: String, position: Int) -> OpenTab {
+        OpenTab(browser: .chromium, windowIndex: 1, tabIndex: position, title: "T\(id)",
+                url: URL(string: url)!, isActive: false,
+                browserWindowID: "stable-window", browserTabID: id)
+    }
+
     private func tab(_ id: String, title: String, position: Int = 1, window: Int = 1) -> OpenTab {
         OpenTab(browser: .chromium, windowIndex: window, tabIndex: position,
                 title: title, url: URL(string: "https://example.com/\(id)")!, isActive: false,

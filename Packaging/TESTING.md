@@ -41,7 +41,14 @@
 - The 5-second auto-refresh must not drop the selection or the list's keyboard focus.
 - With a search active, headers read "N selected · X of Y shown".
 
-## Shortcut checks
+## Duplicate and website checks
+
+- Open the same URL in 3 tabs; press ⌘D (or Duplicates): 2 tabs are selected and one copy (the active one, if any) is left unselected. Close Tabs removes only the copies.
+- With a search active, ⌘D only considers shown tabs.
+- Switch Group by Website (⌥⌘2): sections per site with counts, rows show their window, "Select Site" selects that site; chrome:// tabs sit under "Other" last. Switching back keeps the selection and the choice persists after relaunch.
+- Right-click a tab → Select Same Website adds the other shown tabs of that site.
+
+## Shortcut checks',
 
 - Check the View and Tabs menus: items are enabled only when something is selected, and each shown shortcut works (⌘1/⌘2, ⌘R, ⌘S, ⇧⌘H, ⌘⌫, ⇧⌘B, ⇧⌘C, ⇧⌘O; on Tab Shelf ⌘O, ⌥⌘O).
 - ⇧⌘H, ⌘⌫, ⇧⌘O, ⌥⌘O and Delete Records show the same dialog as the toolbar button; Cancel changes nothing.

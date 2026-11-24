@@ -25,6 +25,11 @@ final class AppModel {
     var selectedArchivedTabIDs: Set<ArchivedTab.ID> = []
     var alert: AppAlert?
     var pendingConfirmation: PendingConfirmation?
+    var openGrouping: OpenGrouping = OpenGrouping(
+        rawValue: UserDefaults.standard.string(forKey: "openGrouping") ?? ""
+    ) ?? .window {
+        didSet { UserDefaults.standard.set(openGrouping.rawValue, forKey: "openGrouping") }
+    }
     /// Bumped to ask the visible list to take keyboard focus (e.g. from the search field).
     private(set) var listFocusRequest = 0
 
@@ -41,6 +46,7 @@ final class AppModel {
     private(set) var filteredOpenTabs: [OpenTab] = []
     private(set) var filteredArchivedTabs: [ArchivedTab] = []
     private(set) var openWindowGroups: [OpenWindowGroup] = []
+    private(set) var openSiteGroups: [OpenSiteGroup] = []
     private(set) var archivedWindowGroups: [ArchivedWindowGroup] = []
     @ObservationIgnored private var allOpenGroups: [OpenWindowGroup] = []
     @ObservationIgnored private var allArchivedGroups: [ArchivedWindowGroup] = []
@@ -143,6 +149,13 @@ final class AppModel {
             )
         }
         filteredOpenTabs = openWindowGroups.flatMap(\.tabs)
+        openSiteGroups = Dictionary(grouping: filteredOpenTabs) { SiteKey.host(for: $0.url) }
+            .map { OpenSiteGroup(host: $0.key, tabs: $0.value) }
+            .sorted {
+                // Biggest sites first; the catch-all "Other" group always last.
+                if ($0.host == SiteKey.other) != ($1.host == SiteKey.other) { return $1.host == SiteKey.other }
+                return $0.tabs.count == $1.tabs.count ? $0.host < $1.host : $0.tabs.count > $1.tabs.count
+            }
     }
 
     private func filterArchivedGroups() {
@@ -359,6 +372,29 @@ final class AppModel {
 
     func selectBackgroundTabs() {
         selectedOpenTabIDs = Set(filteredOpenTabs.filter { !$0.isActive }.map(\.id))
+    }
+
+    /// Selects every extra copy of a duplicated URL among the shown tabs, keeping one of each.
+    func selectDuplicateOpenTabs() {
+        let extras = DuplicateFinder.extraCopies(in: filteredOpenTabs)
+        selectedOpenTabIDs = extras
+        statusMessage = extras.isEmpty
+            ? "No duplicate tabs found"
+            : "Selected \(extras.count) duplicate tabs (one copy of each kept)"
+    }
+
+    func selectSite(_ group: OpenSiteGroup) {
+        selectedOpenTabIDs.formUnion(group.tabs.map(\.id))
+    }
+
+    /// Adds every shown tab on the same website as any of `ids` to the selection.
+    func selectSameWebsite(as ids: Set<OpenTab.ID>) {
+        let hosts = Set(openTabs.filter { ids.contains($0.id) }.map { SiteKey.host(for: $0.url) })
+        guard !hosts.isEmpty else { return }
+        selectedOpenTabIDs.formUnion(ids)
+        selectedOpenTabIDs.formUnion(
+            filteredOpenTabs.filter { hosts.contains(SiteKey.host(for: $0.url)) }.map(\.id)
+        )
     }
 
     func selectOpenWindow(_ key: BrowserWindowKey) {

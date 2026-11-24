@@ -21,27 +21,29 @@ struct ActiveTabsContent: View {
         } else {
             ScrollViewReader { proxy in
                 List(selection: $model.selectedOpenTabIDs) {
-                    ForEach(model.openWindowGroups) { group in
-                        Section {
-                            ForEach(group.tabs) { tab in
-                                ActiveTabRow(
-                                    tab: tab,
-                                    isSelected: model.selectedOpenTabIDs.contains(tab.id),
-                                    toggleSelection: { model.toggleOpenTab(tab.id) },
-                                    showTab: { Task { await model.showTab(tab) } },
-                                    copyURL: { model.copyURL(tab.url) },
-                                    openWithVelja: { Task { await model.openWithVelja([tab.url]) } }
+                    switch model.openGrouping {
+                    case .window:
+                        ForEach(model.openWindowGroups) { group in
+                            Section {
+                                ForEach(group.tabs) { tab in row(for: tab, showWindow: false) }
+                            } header: {
+                                OpenWindowHeader(
+                                    group: group,
+                                    selectWindow: { model.selectOpenWindow(group.key) },
+                                    saveWindow: { Task { await model.saveWindow(group.key) } },
+                                    hibernateWindow: {
+                                        model.requestHibernateWindow(group.key, tabCount: group.totalTabCount)
+                                    }
                                 )
-                                .equatable()
-                                .tag(tab.id)
                             }
-                        } header: {
-                            OpenWindowHeader(
-                                group: group,
-                                selectWindow: { model.selectOpenWindow(group.key) },
-                                saveWindow: { Task { await model.saveWindow(group.key) } },
-                                hibernateWindow: { model.requestHibernateWindow(group.key, tabCount: group.totalTabCount) }
-                            )
+                        }
+                    case .website:
+                        ForEach(model.openSiteGroups) { group in
+                            Section {
+                                ForEach(group.tabs) { tab in row(for: tab, showWindow: true) }
+                            } header: {
+                                OpenSiteHeader(group: group, selectSite: { model.selectSite(group) })
+                            }
                         }
                     }
                 }
@@ -64,8 +66,10 @@ struct ActiveTabsContent: View {
                     }
                 }
                 .onChange(of: model.openSearchText) {
-                    if let firstGroup = model.openWindowGroups.first {
-                        proxy.scrollTo(firstGroup.id, anchor: .top)
+                    let firstID = model.openGrouping == .window
+                        ? model.openWindowGroups.first?.id : model.openSiteGroups.first?.id
+                    if let firstID {
+                        proxy.scrollTo(firstID, anchor: .top)
                     }
                 }
                 .overlay {
@@ -75,6 +79,20 @@ struct ActiveTabsContent: View {
                 }
             }
         }
+    }
+
+    private func row(for tab: OpenTab, showWindow: Bool) -> some View {
+        ActiveTabRow(
+            tab: tab,
+            isSelected: model.selectedOpenTabIDs.contains(tab.id),
+            showWindow: showWindow,
+            toggleSelection: { model.toggleOpenTab(tab.id) },
+            showTab: { Task { await model.showTab(tab) } },
+            copyURL: { model.copyURL(tab.url) },
+            openWithVelja: { Task { await model.openWithVelja([tab.url]) } }
+        )
+        .equatable()
+        .tag(tab.id)
     }
 
     @ViewBuilder
@@ -91,6 +109,9 @@ struct ActiveTabsContent: View {
             }
             Button("Open with Velja", systemImage: "globe") {
                 Task { await model.openWithVelja(model.openURLs(for: ids)) }
+            }
+            Button("Select Same Website", systemImage: "globe") {
+                model.selectSameWebsite(as: ids)
             }
             Divider()
             Button("Save Snapshot", systemImage: "archivebox") {

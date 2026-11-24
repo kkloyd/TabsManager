@@ -4,13 +4,14 @@ import TabShelfCore
 struct ActiveTabRow: View, Equatable {
     let tab: OpenTab
     let isSelected: Bool
+    var showWindow = false
     let toggleSelection: () -> Void
     let showTab: () -> Void
     let copyURL: () -> Void
     let openWithVelja: () -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.tab == rhs.tab && lhs.isSelected == rhs.isSelected
+        lhs.tab == rhs.tab && lhs.isSelected == rhs.isSelected && lhs.showWindow == rhs.showWindow
     }
 
     var body: some View {
@@ -42,7 +43,7 @@ struct ActiveTabRow: View, Equatable {
 
             Spacer()
 
-            Text(tab.browser.displayName)
+            Text(showWindow ? "\(tab.browser.displayName) · Window \(tab.windowIndex)" : tab.browser.displayName)
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
