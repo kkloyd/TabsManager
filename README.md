@@ -1,6 +1,6 @@
-# TabShelf
+# TabsManager
 
-TabShelf is a local-first macOS tab shelf. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
+TabsManager is a local-first macOS tab shelf. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
 
 ## Supported browsers
 
@@ -8,18 +8,18 @@ TabShelf is a local-first macOS tab shelf. It reads tabs from running AppleScrip
 - Restore saved URLs: all of the above plus Firefox. Reading Firefox tabs needs a planned browser bridge, because Firefox has no AppleScript tab dictionary.
 - YouTube: video, playlist and timestamp information already in the URL is saved. Reading a queue needs the planned bridge.
 
-macOS asks for Automation permission the first time TabShelf reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
+macOS asks for Automation permission the first time TabsManager reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
 
 ## Open Tabs and Tab Shelf
 
-**Open Tabs** lists the tabs of running browsers, grouped by window or by website. It refreshes every 5 seconds (3 or 10 in Settings) while the TabShelf window is focused and the screen is visible. Selection is kept for tabs that are still open.
+**Open Tabs** lists the tabs of running browsers, grouped by window or by website. It refreshes every 5 seconds (3 or 10 in Settings) while the TabsManager window is focused and the screen is visible. Selection is kept for tabs that are still open.
 
 - **Save Snapshot** saves the selected tabs and leaves them open.
 - **Hibernate** saves them, then closes them to free browser memory. Hibernating every tab in a window closes the window.
 - **Close Tabs** closes them without saving.
 - A window header offers **Save Window** and **Hibernate Window**. Hibernate Window always covers every tab in that window, including tabs hidden by search.
 
-Before closing anything, TabShelf reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
+Before closing anything, TabsManager reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
 
 **Tab Shelf** lists saved records by original window. **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
 
@@ -31,7 +31,7 @@ Saving a tab again updates its existing record. A record matches when the browse
 
 **Show Tab** (row button, right-click, Return or double-click) selects the tab in its browser and brings its window forward, switching to its Desktop. It opens no duplicate and changes no record.
 
-Chromium-based browsers use stable tab IDs, so reordering tabs or windows and moving a tab between windows are supported. Safari exposes only a window ID and tab positions: TabShelf matches a unique URL within the original window and reports an error if the URL is ambiguous or gone. Refresh after moving a Safari tab to another window.
+Chromium-based browsers use stable tab IDs, so reordering tabs or windows and moving a tab between windows are supported. Safari exposes only a window ID and tab positions: TabsManager matches a unique URL within the original window and reports an error if the URL is ambiguous or gone. Refresh after moving a Safari tab to another window.
 
 ### Duplicates and websites
 
@@ -117,14 +117,14 @@ Press **⌥Space** in any app to search open tabs in a floating panel. It shows 
 | ⇧⌘C | Copy URL | Copy URL |
 | Esc or click elsewhere | Close | Close |
 
-The app keeps running after its window is closed; reopen it from the menu bar icon (**Open TabShelf Window**) or the Dock, and quit with ⌘Q. **Settings** records any other hotkey (click the shortcut, press the new keys; it needs ⌘, ⌥ or ⌃) or turns it off, hides the menu bar icon, enables launch at login and sets the refresh interval. If another app already uses ⌥Space (some code editors do), record another one. Avoid ⌃Space and ⌃⌥Space: macOS uses them to switch input sources.
+The app keeps running after its window is closed; reopen it from the menu bar icon (**Open TabsManager Window**) or the Dock, and quit with ⌘Q. **Settings** records any other hotkey (click the shortcut, press the new keys; it needs ⌘, ⌥ or ⌃) or turns it off, hides the menu bar icon, enables launch at login and sets the refresh interval. If another app already uses ⌥Space (some code editors do), record another one. Avoid ⌃Space and ⌃⌥Space: macOS uses them to switch input sources.
 
 ## Undo
 
 **Edit → Undo** (⌘Z) reverses Save, Hibernate, Close Tabs, Delete Records and Open & Remove, newest first.
 
 - Undoing Hibernate or Close Tabs reopens the tabs in the browser's front window, not their original position. Undoing Hibernate removes the new records only if every tab reopened.
-- If that would reopen more than 10 tabs, TabShelf asks first. Cancel opens nothing and keeps the step, so ⌘Z offers it again.
+- If that would reopen more than 10 tabs, TabsManager asks first. Cancel opens nothing and keeps the step, so ⌘Z offers it again.
 - Undoing Open & Remove brings the records back and leaves the opened tabs.
 - Undo changes only the records that action added or removed, so later saves are kept.
 - History lasts until the app quits. There is no Redo, and an action that partly failed cannot be undone.
@@ -134,7 +134,7 @@ The app keeps running after its window is closed; reopen it from the menu bar ic
 
 ```sh
 swift test
-swift run TabShelf
+swift run TabsManager
 ```
 
 Build, sign and install into `/Applications`:
@@ -145,8 +145,10 @@ Packaging/install.sh
 
 The script signs ad hoc unless `SIGN_IDENTITY` names a certificate. Manual checks are in [Packaging/TESTING.md](Packaging/TESTING.md).
 
-Show Tab requires TabShelf to be enabled in System Settings → Privacy & Security → Accessibility. Quit and reopen TabShelf after enabling it. The window activator combines native window IDs, live window and tab titles, and bounds across Desktops; Screen Recording is not required. If two windows still have matching titles and bounds, TabShelf reports an ambiguity instead of choosing one.
+The app was called TabShelf up to build 32. The script quits and deletes `/Applications/TabShelf.app`. On first launch TabsManager moves `~/Library/Application Support/TabShelf` to `TabsManager` (only if the new folder does not exist) and copies the old settings. Grant Accessibility and Automation again, and turn on launch at login again in Settings.
 
-Every Show Tab attempt replaces `~/Library/Application Support/TabShelf/Logs/show-tab.json` with a local diagnostic report: permissions, window bounds, title lengths, matching results, activation return codes and Desktop/focus verification. URLs, title text and AppleScript output are excluded. Errors include an **Open Log** button; missing Accessibility permission also offers **Open Settings**.
+Show Tab requires TabsManager to be enabled in System Settings → Privacy & Security → Accessibility. Quit and reopen TabsManager after enabling it. The window activator combines native window IDs, live window and tab titles, and bounds across Desktops; Screen Recording is not required. If two windows still have matching titles and bounds, TabsManager reports an ambiguity instead of choosing one.
 
-Ad hoc builds change signing identity on every rebuild. If Accessibility is enabled but the diagnostic says it is denied, quit TabShelf, remove its old Accessibility entry, add `/Applications/TabShelf.app`, enable it and reopen. Sign distributed updates with the same certificate to keep their designated requirement.
+Every Show Tab attempt replaces `~/Library/Application Support/TabsManager/Logs/show-tab.json` with a local diagnostic report: permissions, window bounds, title lengths, matching results, activation return codes and Desktop/focus verification. URLs, title text and AppleScript output are excluded. Errors include an **Open Log** button; missing Accessibility permission also offers **Open Settings**.
+
+Ad hoc builds change signing identity on every rebuild. If Accessibility is enabled but the diagnostic says it is denied, quit TabsManager, remove its old Accessibility entry, add `/Applications/TabsManager.app`, enable it and reopen. Sign distributed updates with the same certificate to keep their designated requirement.

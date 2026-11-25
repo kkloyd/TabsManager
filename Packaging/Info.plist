@@ -5,25 +5,25 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>TabShelf</string>
+	<string>TabsManager</string>
 	<key>CFBundleExecutable</key>
-	<string>TabShelf</string>
+	<string>TabsManager</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.codex.tabshelf</string>
+	<string>com.tabsmanager.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>TabShelf</string>
+	<string>TabsManager</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>32</string>
+	<string>33</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>TabShelf reads, shows, and hibernates browser tabs so you can save and organize them.</string>
+	<string>TabsManager reads, shows, and hibernates browser tabs so you can save and organize them.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>

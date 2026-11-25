@@ -2,11 +2,24 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release
-APP=/Applications/TabShelf.app
-osascript -e 'quit app "TabShelf"' 2>/dev/null || true
+APP=/Applications/TabsManager.app
+osascript -e 'quit app "TabsManager"' 2>/dev/null || true
+
+# The app was called TabShelf up to build 32. Quit and remove that copy so its hotkey and
+# login item don't run next to this one. TabsManager moves its data on first launch.
+OLD_APP=/Applications/TabShelf.app
+if [[ -d "$OLD_APP" ]]; then
+  osascript -e 'quit app "TabShelf"' 2>/dev/null || true
+  sleep 1
+  rm -rf "$OLD_APP"
+  tccutil reset Accessibility com.codex.tabshelf >/dev/null 2>&1 || true
+  tccutil reset AppleEvents com.codex.tabshelf >/dev/null 2>&1 || true
+  echo "Removed the old TabShelf.app"
+fi
+
 sleep 1
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/TabShelf "$APP/Contents/MacOS/TabShelf"
+cp .build/release/TabsManager "$APP/Contents/MacOS/TabsManager"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp Packaging/TESTING.md "$APP/Contents/Resources/TESTING.md"
 codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"

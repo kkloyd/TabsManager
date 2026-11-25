@@ -1,8 +1,8 @@
-# TabShelf — Keyboard & Search Implementation Plan
+# TabsManager — Keyboard & Search Implementation Plan
 
-Target: TabShelf 0.3.17 → 0.4.0. Goal: make TabShelf fast to drive from the keyboard. Find any tab in a few keystrokes, act on it with a shortcut, and reach tabs from anywhere through a global quick switcher.
+Target: TabsManager 0.3.17 → 0.4.0. Goal: make TabsManager fast to drive from the keyboard. Find any tab in a few keystrokes, act on it with a shortcut, and reach tabs from anywhere through a global quick switcher.
 
-Baseline (2026-11-23): `swift test` passes 43 tests in 8 suites. The project is not under git. There is no build script; the installed app is `/Applications/TabShelf.app`, ad-hoc signed, bundle ID `com.codex.tabshelf`.
+Baseline (2026-11-23): `swift test` passes 43 tests in 8 suites. The project is not under git. There is no build script; the installed app is `/Applications/TabsManager.app`, ad-hoc signed, bundle ID `com.tabsmanager.app`.
 
 ---
 
@@ -13,12 +13,12 @@ Baseline (2026-11-23): `swift test` passes 43 tests in 8 suites. The project is 
 - **Hard rules**
   - Swift 6 strict concurrency; UI types stay `@MainActor`. Deployment target is macOS 15. Use only APIs available on macOS 15.
   - **No new package dependencies.** The global hotkey is hand-written with Carbon (Phase 8).
-  - Do **not** change the AppleScript/activation internals in `TabShelfCore` (`BrowserAutomation`, `TabActivationScript`, `BrowserWindowActivator`, `ProcessRunner`), except where a phase explicitly says so.
+  - Do **not** change the AppleScript/activation internals in `TabsManagerCore` (`BrowserAutomation`, `TabActivationScript`, `BrowserWindowActivator`, `ProcessRunner`), except where a phase explicitly says so.
   - Keep every existing safety behavior:
     - Saving always happens before closing.
     - Destructive actions are confirmed. Open & Remove removes records only after every tab opened.
     - Velja batches are confirmed, and the batch is frozen at confirm time.
-  - Put pure logic (search, duplicates, matching) in `TabShelfCore` with unit tests. Keep views thin.
+  - Put pure logic (search, duplicates, matching) in `TabsManagerCore` with unit tests. Keep views thin.
   - Each phase ends with:
     - `swift test` green, with the new tests listed in the phase.
     - `Packaging/TESTING.md` and `README.md` updated for user-visible changes.
@@ -65,17 +65,17 @@ Baseline (2026-11-23): `swift test` passes 43 tests in 8 suites. The project is 
    set -euo pipefail
    cd "$(dirname "$0")/.."
    swift build -c release
-   APP=/Applications/TabShelf.app
-   osascript -e 'quit app "TabShelf"' 2>/dev/null || true
+   APP=/Applications/TabsManager.app
+   osascript -e 'quit app "TabsManager"' 2>/dev/null || true
    mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-   cp .build/release/TabShelf "$APP/Contents/MacOS/TabShelf"
+   cp .build/release/TabsManager "$APP/Contents/MacOS/TabsManager"
    cp Packaging/Info.plist "$APP/Contents/Info.plist"
    cp Packaging/TESTING.md "$APP/Contents/Resources/TESTING.md"
    codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
    echo "Installed $(defaults read "$APP/Contents/Info" CFBundleShortVersionString) ($(defaults read "$APP/Contents/Info" CFBundleVersion))"
    ```
 
-3. In the README "Develop" section, add a note: ad-hoc signing (`-`) changes the app's identity on every build, so Accessibility must be re-granted. To avoid that, create a self-signed *Code Signing* certificate named "TabShelf Dev" in Keychain Access → Certificate Assistant, then run `SIGN_IDENTITY="TabShelf Dev" Packaging/install.sh`.
+3. In the README "Develop" section, add a note: ad-hoc signing (`-`) changes the app's identity on every build, so Accessibility must be re-granted. To avoid that, create a self-signed *Code Signing* certificate named "TabsManager Dev" in Keychain Access → Certificate Assistant, then run `SIGN_IDENTITY="TabsManager Dev" Packaging/install.sh`.
 
 **Accept:** `swift test` passes; `Packaging/install.sh` installs and the app launches.
 
@@ -102,7 +102,7 @@ Files: `ActiveTabsView.swift`, `ArchivedTabsView.swift`, `ArchivedWindowHeader.s
 
 ## Phase 2 — Search engine (Core) + per-section queries
 
-### 2a. Core: `Sources/TabShelfCore/TabSearch.swift` (new)
+### 2a. Core: `Sources/TabsManagerCore/TabSearch.swift` (new)
 
 ```swift
 public protocol SearchableTab {
@@ -153,7 +153,7 @@ public protocol SearchableTab {
 
 - `rank<T: SearchableTab & Identifiable>(_ tabs: [T], entries: [T.ID: TabSearchIndexEntry], query:, duplicateURLs:) -> [T]` — keeps only matches, sorted by score descending, then active first, then original order. Used only by the Quick Switcher (Phase 8). The main lists keep their window/tab order.
 
-### 2b. Core: `Sources/TabShelfCore/DuplicateFinder.swift` (new)
+### 2b. Core: `Sources/TabsManagerCore/DuplicateFinder.swift` (new)
 
 - `public static func duplicateURLs(in tabs: [some SearchableTab]) -> Set<String>` returns the `absoluteString`s of URLs that occur 2 or more times.
 - `public static func extraCopies(in tabs: [OpenTab]) -> Set<OpenTab.ID>` covers, for each duplicated URL, every copy except the one to keep.
@@ -177,7 +177,7 @@ public protocol SearchableTab {
 
 ### Tests
 
-- New `Tests/TabShelfCoreTests/TabSearchTests.swift`:
+- New `Tests/TabsManagerCoreTests/TabSearchTests.swift`:
   - Multi-token AND (`github pull` matches "Pull requests" on github.com; `github foo` does not).
   - Quoted phrase.
   - Exclusion.
@@ -279,9 +279,9 @@ When the list is focused and the user types a printable character without ⌘/�
 
 ### 4a. App-owned model
 
-- New `Sources/TabShelf/AppServices.swift`: `@MainActor final class AppServices { static let shared = AppServices(); let model = AppModel() }`.
+- New `Sources/TabsManager/AppServices.swift`: `@MainActor final class AppServices { static let shared = AppServices(); let model = AppModel() }`.
 - `RootView` takes `model` as a parameter (no `@State` creation).
-- `TabShelfApp` uses `AppServices.shared.model` and passes it to `RootView` and to the new `TabShelfCommands(model:)`.
+- `TabsManagerApp` uses `AppServices.shared.model` and passes it to `RootView` and to the new `TabsManagerCommands(model:)`.
 
 ### 4b. Confirmations move into the model
 
@@ -308,7 +308,7 @@ var pendingConfirmation: PendingConfirmation?
 - Delete the `@State isConfirming…` from `ActiveTabsView`, `ArchivedTabsView`, `OpenWindowHeader` and `ArchivedWindowHeader`, and simplify `OpenSelectedWithVeljaButton` into a plain button that calls the request function.
 - Confirmed actions operate on the IDs/URLs captured in the enum. They must not use the live selection, which can change during a refresh.
 
-### 4c. Commands (`Sources/TabShelf/TabShelfCommands.swift`, new; fold `SearchCommands` into it)
+### 4c. Commands (`Sources/TabsManager/TabsManagerCommands.swift`, new; fold `SearchCommands` into it)
 
 - **View menu** (`CommandGroup(before: .sidebar)`):
   - "Open Tabs" ⌘1 / "Tab Shelf" ⌘2 (sets `model.section`).
@@ -404,7 +404,7 @@ Use the window's `UndoManager`, so Edit → Undo shows "Undo Hibernate 3 Tabs" a
 
 ## Phase 7 — Fix archive record matching
 
-Problem: `ArchivedTab.matches(_:)` (`Sources/TabShelfCore/ArchivedTab.swift`) uses `browser + originalWindowIndex + url`. Reordering windows makes "Save Window" replace records that belong to a different window.
+Problem: `ArchivedTab.matches(_:)` (`Sources/TabsManagerCore/ArchivedTab.swift`) uses `browser + originalWindowIndex + url`. Reordering windows makes "Save Window" replace records that belong to a different window.
 
 1. Add optional, Codable fields to `ArchivedTab`: `originalBrowserWindowID: String?` and `originalBrowserTabID: String?`, filled from `OpenTab` in `init(openTab:)`.
    - Synthesized `Codable` decodes missing optionals as `nil`, so old `archive.json` files still load.
@@ -428,7 +428,7 @@ Problem: `ArchivedTab.matches(_:)` (`Sources/TabShelfCore/ArchivedTab.swift`) us
 
 A Spotlight-style floating panel that searches open tabs (and, in a second mode, the shelf) from any app.
 
-### 8a. Global hotkey — `Sources/TabShelf/GlobalHotKey.swift` (Carbon, no permission needed)
+### 8a. Global hotkey — `Sources/TabsManager/GlobalHotKey.swift` (Carbon, no permission needed)
 
 ```swift
 import Carbon.HIToolbox
@@ -447,7 +447,7 @@ final class GlobalHotKey {
         unregister()
         Self.installHandlerIfNeeded()
         Self.handlers[id] = action
-        let hotKeyID = EventHotKeyID(signature: OSType(0x5453_4846) /* 'TSHF' */, id: id)
+        let hotKeyID = EventHotKeyID(signature: OSType(0x5442_4D47) /* 'TBMG' */, id: id)
         return RegisterEventHotKey(keyCode, carbonModifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref) == noErr
     }
 
@@ -483,7 +483,7 @@ Presets (no key recorder), stored in `@AppStorage("quickSwitcherHotKey")`:
 
 If `register` returns false, show "Shortcut is in use by another app" in Settings.
 
-### 8b. Panel — `Sources/TabShelf/QuickSwitcher/QuickSwitcherController.swift`
+### 8b. Panel — `Sources/TabsManager/QuickSwitcher/QuickSwitcherController.swift`
 
 - `final class QuickSwitcherPanel: NSPanel { override var canBecomeKey: Bool { true } }`
   - `styleMask: [.titled, .nonactivatingPanel, .fullSizeContentView]`, `titleVisibility = .hidden`, `titlebarAppearsTransparent = true`, `isMovableByWindowBackground = true`.
@@ -529,10 +529,10 @@ If `register` returns false, show "Shortcut is in use by another app" in Setting
   - Quick Switcher shortcut picker plus an in-use warning.
   - "Launch at login" toggle using `SMAppService.mainApp.register()/unregister()`. Show the error text on failure; ad-hoc signed builds may refuse.
   - "Auto-refresh interval" (3 / 5 / 10 s) read by `ActiveTabsView.autoRefresh`.
-- `MenuBarExtra("TabShelf", systemImage: "rectangle.stack")` with: "Quick Switcher" (shows the shortcut), "Open TabShelf Window", "Refresh Tabs", Divider, "Quit".
+- `MenuBarExtra("TabsManager", systemImage: "rectangle.stack")` with: "Quick Switcher" (shows the shortcut), "Open TabsManager Window", "Refresh Tabs", Divider, "Quit".
   - Gate it with `@AppStorage("showMenuBarIcon") = true` and a Settings toggle.
 - Keep the app running when the last window closes. SwiftUI's default on macOS is not to terminate; verify, and if needed implement `applicationShouldTerminateAfterLastWindowClosed` → `false`.
-- "Open TabShelf Window": `NSApp.activate()` and reopen the window through `@Environment(\.openWindow)`. Give the `WindowGroup` an `id: "main"`; if the window already exists, bring it to the front.
+- "Open TabsManager Window": `NSApp.activate()` and reopen the window through `@Environment(\.openWindow)`. Give the `WindowGroup` an `id: "main"`; if the window already exists, bring it to the front.
 
 ### Tests
 
@@ -545,7 +545,7 @@ If `register` returns false, show "Shortcut is in use by another app" in Setting
 - Hotkey preset ↔ (keyCode, modifiers) mapping table.
 
 **Accept (manual):**
-- With TabShelf's window closed and another app in front, ⌥Space opens the panel over a full-screen app on any Desktop.
+- With TabsManager's window closed and another app in front, ⌥Space opens the panel over a full-screen app on any Desktop.
 - Typing filters instantly; ↓↑ move; Return jumps to the tab and the panel disappears.
 - Tab switches to the shelf; Return restores.
 - Esc closes; clicking elsewhere closes.
@@ -565,6 +565,8 @@ If `register` returns false, show "Shortcut is in use by another app" in Setting
 ## Status and deviations (2026-11-25)
 
 All phases are done; 0.4.0 is build 32. Where the result differs from this plan:
+
+- **Renamed** from TabShelf to TabsManager in build 33 (bundle ID `com.codex.tabshelf` → `com.tabsmanager.app`). This plan was rewritten with the new names, so older text such as the baseline above now shows them too. On first launch `LegacyMigration` moves `Application Support/TabShelf` and copies the old settings.
 
 - **Undo (Phase 6)** reverts by diff (the records an action added or removed), not by restoring a copy of the whole archive. A whole-archive restore would erase saves made after the action.
 - **Close safety** was not in the plan. Every close (Hibernate, Close Tabs, Hibernate Window, ⌥Return in the switcher) reads the tabs again first and closes nothing if a tab moved or disappeared, because closing is by window and tab position. This costs one extra scan (about 0.4–1.7 s) per close.

@@ -3,26 +3,26 @@
 import PackageDescription
 
 let package = Package(
-    name: "TabShelf",
+    name: "TabsManager",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "TabShelf", targets: ["TabShelf"])
+        .executable(name: "TabsManager", targets: ["TabsManager"])
     ],
     targets: [
-        .target(name: "TabShelfCore"),
+        .target(name: "TabsManagerCore"),
         .executableTarget(
-            name: "TabShelf",
-            dependencies: ["TabShelfCore"]
+            name: "TabsManager",
+            dependencies: ["TabsManagerCore"]
         ),
         .testTarget(
-            name: "TabShelfCoreTests",
-            dependencies: ["TabShelfCore"]
+            name: "TabsManagerCoreTests",
+            dependencies: ["TabsManagerCore"]
         ),
         .testTarget(
-            name: "TabShelfTests",
-            dependencies: ["TabShelf", "TabShelfCore"]
+            name: "TabsManagerTests",
+            dependencies: ["TabsManager", "TabsManagerCore"]
         )
     ]
 )
