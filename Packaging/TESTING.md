@@ -43,6 +43,16 @@
 - The 5-second auto-refresh must not drop the selection or the list's keyboard focus.
 - With a search active, headers read "N selected · X of Y shown".
 
+## Quick Switcher checks (use disposable tabs)
+
+- Close TabShelf's window, bring another app forward, press ⌥Space: the panel appears over it, on any Desktop and over a full-screen app, with the search field focused.
+- Type to filter; ↑↓ move; Tab switches to the shelf and back; Esc or clicking elsewhere closes.
+- Return jumps to that tab and the panel disappears. On the shelf, Return restores.
+- ⌘Return saves (flash "Saved"); ⌥Return hibernates exactly the highlighted tab, even after you reordered browser windows with the panel closed; ⇧⌘C copies the URL.
+- Holding Return must not act repeatedly. ⌘S, ⌘⌫ and ⇧⌘H must not act on the main window while the panel is open.
+- Settings: change the shortcut and turn it off; toggle the menu bar icon and launch at login; change the refresh interval.
+- Menu bar icon: Quick Switcher, Open TabShelf Window (does not create a second window), Refresh Tabs, Settings, Quit.
+
 ## Undo checks (use disposable tabs and records)
 
 - Save Snapshot, then ⌘Z: the new records disappear and any record it replaced returns. Edit menu reads "Undo Save N Tabs".

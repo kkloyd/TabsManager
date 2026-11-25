@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @Bindable var model: AppModel
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -19,7 +20,10 @@ struct RootView: View {
             .navigationTitle(model.section.title)
         }
         .task(model.start)
-        .onAppear { model.undoManager = undoManager }
+        .onAppear {
+            model.undoManager = undoManager
+            AppServices.shared.openMainWindow = { openWindow(id: AppServices.mainWindowID) }
+        }
         .onChange(of: undoManager) { model.undoManager = undoManager }
         .confirmationDialog(
             model.pendingConfirmation?.title ?? "",

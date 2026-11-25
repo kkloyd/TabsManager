@@ -15,7 +15,7 @@ Saving a tab again updates its existing record. A record is matched by browser, 
 - Firefox tab reading: requires the planned browser bridge because Firefox does not expose an AppleScript tab dictionary.
 - YouTube: saves video, playlist, and timestamp information already present in the URL. Reading an ad-hoc queue requires the planned browser bridge.
 - Browser windows are shown as groups. A whole window can be selected or saved with one action.
-- Open tabs refresh automatically every five seconds while the TabShelf window is focused and the Open Tabs screen is visible.
+- Open tabs refresh automatically (every 5 seconds by default; 3 or 10 in Settings) while the TabShelf window is focused and the Open Tabs screen is visible.
 - Hibernating every tab in a window closes the browser window itself.
 
 macOS asks for Automation permission the first time TabShelf reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
@@ -41,6 +41,21 @@ Chromium-based browsers use stable tab IDs, so tab/window reordering and moving 
 - In search: **↓** moves into the list (selecting the first result if nothing is selected), **Return** shows or restores the top result, **Esc** clears the query, and **Esc** on an empty query moves to the list.
 - Right-click acts on the clicked row, or on the whole selection if the row is part of it.
 - Headers show "X of Y shown" while a search is active.
+
+## Quick Switcher
+
+Press **⌥Space** in any app to search your open tabs in a floating panel. It shows the last scan at once and rescans in the background. **Tab** switches between open tabs and the shelf. Up to 50 results are listed.
+
+| Key | Open tabs | Shelf |
+| --- | --- | --- |
+| ↑ ↓ | Move | Move |
+| Return or double-click | Show the tab | Restore |
+| ⌘Return | Save Snapshot | Open & Remove |
+| ⌥Return | Hibernate that tab (no confirmation) | — |
+| ⇧⌘C | Copy URL | Copy URL |
+| Esc or click elsewhere | Close | Close |
+
+Hibernating from the panel rescans first and does nothing if the tab can no longer be identified. The app keeps running after its window is closed; use the menu bar icon, the Dock icon or the hotkey, and ⌘Q to quit. **Settings** (⌘,) changes or turns off the shortcut, hides the menu bar icon, enables launch at login and sets the refresh interval. Undo for panel actions is available only while the main window is open.
 
 ## Undo
 

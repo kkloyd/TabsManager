@@ -82,7 +82,9 @@ struct ActiveTabsView: View {
         await model.refreshTabs()
         while !Task.isCancelled {
             do {
-                try await Task.sleep(for: .seconds(5))
+                let seconds = UserDefaults.standard.object(forKey: SettingsKey.autoRefreshSeconds) as? Int
+                    ?? SettingsKey.defaultAutoRefreshSeconds
+                try await Task.sleep(for: .seconds(max(seconds, 3)))
             } catch {
                 return
             }

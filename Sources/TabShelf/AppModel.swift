@@ -64,6 +64,8 @@ final class AppModel {
     private(set) var isOpeningWithVelja = false
     private(set) var isShowingTab = false
     private(set) var statusMessage = "Ready"
+    /// False until the archive was read. Saving before that would overwrite it.
+    @ObservationIgnored private(set) var isArchiveLoaded = false
 
     private let automation: BrowserAutomation
     private let repository: ArchiveRepository
@@ -465,6 +467,8 @@ final class AppModel {
         closeAfterSaving: Bool
     ) async {
         guard !selectedTabs.isEmpty else { return }
+        // Never write over an archive that has not been read (loadArchive reports why).
+        guard await ensureArchiveLoaded() else { return }
 
         let snapshotID = UUID()
         let archivedAt = Date.now
@@ -716,9 +720,34 @@ final class AppModel {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
 
+    @discardableResult
+    func ensureArchiveLoaded() async -> Bool {
+        if !isArchiveLoaded { await loadArchive() }
+        return isArchiveLoaded
+    }
+
+    /// Hibernates one tab from a possibly old list. Closing goes by window and tab
+    /// position, so scan again first and do nothing if the tab cannot be found.
+    func hibernateAfterRefresh(
+        id: OpenTab.ID, refresh: (@MainActor () async -> Void)? = nil
+    ) async -> Bool {
+        while isRefreshing {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if let refresh {
+            await refresh()
+        } else {
+            await refreshTabs()
+        }
+        guard openTab(id: id) != nil else { return false }
+        await hibernate(ids: [id])
+        return true
+    }
+
     func loadArchive() async {
         do {
             archivedTabs = try await repository.load().sorted { $0.archivedAt > $1.archivedAt }
+            isArchiveLoaded = true
         } catch {
             show(error: error, title: "Could not load the archive")
         }

@@ -15,6 +15,8 @@ struct TabShelfCommands: Commands {
         }
 
         CommandGroup(before: .sidebar) {
+            Button("Quick Switcher") { AppServices.shared.quickSwitcher.show() }
+            Divider()
             Button("Open Tabs") { model.section = .active }
                 .keyboardShortcut("1", modifiers: .command)
             Button("Tab Shelf") { model.section = .archived }
