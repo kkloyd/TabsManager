@@ -63,17 +63,17 @@ enum PendingConfirmation: Identifiable {
         case .hibernate:
             "TabsManager saves the URLs first, then closes the selected browser tabs. Temporary YouTube queues that are not playlists cannot be preserved yet."
         case .closeTabs:
-            "The selected tabs are closed in the browser without saving them to the shelf."
+            "The selected tabs are closed in the browser without saving them."
         case .hibernateWindow(let ids):
             "TabsManager saves all \(ids.count) tabs in this browser window, including tabs hidden by search, then closes the window."
         case .deleteRecords:
             "This only removes saved records. It never closes browser tabs."
         case .openAndRemove:
-            "The records are removed from Tab Shelf only after every selected tab opens successfully."
+            "The records are removed from Saved only after every selected tab opens successfully."
         case .openAndRemoveWindow:
             "The records are removed only after every tab opens successfully."
         case .openWithVelja(let urls):
-            "Choose a browser in Velja for these \(urls.count) links. Original tabs stay open and saved records stay on the shelf."
+            "Choose a browser in Velja for these \(urls.count) links. Original tabs stay open and saved records stay in Saved."
         case .undoReopen(_, let count, _):
             "This opens \(count) tabs in the browser's front window. Cancel keeps the undo available."
         }

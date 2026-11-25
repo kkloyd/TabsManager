@@ -32,12 +32,12 @@ struct QuickSwitcherView: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField(state.mode == .open ? "Search open tabs…" : "Search shelf…", text: $state.query)
+            TextField(state.mode == .open ? "Search open tabs…" : "Search saved tabs…", text: $state.query)
                 .textFieldStyle(.plain)
                 .font(.title2)
                 .focused($isQueryFocused)
-            Button(state.mode == .open ? "Open Tabs ⇥" : "Tab Shelf ⇥", action: state.toggleMode)
-                .help("Switch between open tabs and the shelf (Tab)")
+            Button(state.mode == .open ? "Open Tabs ⇥" : "Saved ⇥", action: state.toggleMode)
+                .help("Switch between open and saved tabs (Tab)")
         }
         .padding(Design.standardSpacing)
     }
@@ -106,7 +106,7 @@ struct QuickSwitcherView: View {
     private var footer: some View {
         HStack {
             Text(state.mode == .open
-                ? "↩ Show   ⌘↩ Save   ⌥↩ Hibernate   ⇧⌘C Copy URL   ⇥ Shelf   esc Close"
+                ? "↩ Show   ⌘↩ Save   ⌥↩ Hibernate   ⇧⌘C Copy URL   ⇥ Saved   esc Close"
                 : "↩ Restore   ⌘↩ Open & Remove   ⇧⌘C Copy URL   ⇥ Open Tabs   esc Close")
                 .foregroundStyle(.secondary)
             Spacer()

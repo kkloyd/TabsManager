@@ -54,7 +54,7 @@ struct ArchivedTabsContent: View {
             .overlay {
                 if model.archivedTabs.isEmpty {
                     ContentUnavailableView(
-                        "Your shelf is empty", systemImage: "archivebox",
+                        "No saved tabs", systemImage: "archivebox",
                         description: Text("Select open tabs and save a snapshot to see them here.")
                     )
                 } else if model.filteredArchivedTabs.isEmpty {

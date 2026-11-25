@@ -9,17 +9,17 @@
    After a browser restart, saving again is expected to add a second record.
 4. Confirm that every original browser tab remains open after **Save Snapshot**.
 5. Select a disposable test tab, click **Hibernate**, and confirm the prompt.
-6. Confirm that the tab appears on **Tab Shelf** before it closes in the browser.
+6. Confirm that the tab appears on **Saved** before it closes in the browser.
    The other open tabs must remain visible in TabsManager after hibernation.
-7. Open **Tab Shelf**, select one saved record, and click **Restore**.
+7. Open **Saved**, select one saved record, and click **Restore**.
    Use **Select All** or a section's **Select Window** action for bulk selection.
-8. Use **Open & Remove** on a disposable record and confirm it opens before disappearing from the shelf.
+8. Use **Open & Remove** on a disposable record and confirm it opens before disappearing from Saved.
    **Open & Remove Window** applies the same behavior to an entire archived window group.
 9. Hover over action buttons and confirm each displays a short tooltip.
 10. Confirm background rows have one selection circle; only the active tab shows a separate green dot.
 11. Leave **Open Tabs** visible and focused, add or close a browser tab, and confirm the list refreshes within five seconds without clearing selections for unchanged tabs. Switch to another app and confirm TabsManager pauses automatic refresh until its window is focused again.
 12. Select every tab in a disposable browser window, hibernate them, and confirm the browser window closes instead of leaving an empty or replacement tab.
-13. In both **Open Tabs** and **Tab Shelf**, click a row's **Copy URL** icon or right-click it and choose **Copy URL**. Paste into a text editor and confirm the full URL (including query parameters and fragment) is copied. Selection must not change.
+13. In both **Open Tabs** and **Saved**, click a row's **Copy URL** icon or right-click it and choose **Copy URL**. Paste into a text editor and confirm the full URL (including query parameters and fragment) is copied. Selection must not change.
 14. Click a row's globe icon or choose **Open with Velja** from its context menu. Velja's browser picker should appear immediately, with no TabsManager confirmation. Cancel the picker and verify the original tab/archive record remains.
 15. Select two web tabs and click the toolbar's **Open with Velja**. Cancel the TabsManager confirmation: nothing should be sent. Repeat and confirm: both URLs should be passed to Velja as one batch. Choose a browser there to open them. Saved records and original tabs must remain.
 16. Leave the bulk confirmation open during refresh: its URL count and confirmed batch must not change. A toolbar action with one selected tab still requires confirmation; a row action never does.
@@ -41,7 +41,7 @@
 ## Keyboard checks
 
 - Arrow keys move the row highlight; ⇧-arrows extend it; ⌘A selects all shown rows; Esc clears.
-- Return shows the single selected tab (Open Tabs) / restores the selection (Tab Shelf); double-click does the same.
+- Return shows the single selected tab (Open Tabs) / restores the selection (Saved); double-click does the same.
 - Search: type, press ↓ (list gets focus, first result selected), Return on the search field acts on the top hit, Esc clears text, Esc again focuses the list.
 - Right-click an unselected row: only that row is affected. Right-click inside a multi-selection: all selected are affected. Hibernate…/Close Tabs…/Open & Remove…/Delete Records… ask for confirmation.
 - ⌘C in the list puts the selected URLs on the clipboard, one per line.
@@ -51,8 +51,8 @@
 ## Quick Switcher checks (use disposable tabs)
 
 - Close TabsManager's window, bring another app forward, press ⌥Space: the panel appears over it, on any Desktop and over a full-screen app, with the search field focused.
-- Type to filter; ↑↓ move; Tab switches to the shelf and back; Esc or clicking elsewhere closes.
-- Return jumps to that tab and the panel disappears. On the shelf, Return restores.
+- Type to filter; ↑↓ move; Tab switches to Saved and back; Esc or clicking elsewhere closes.
+- Return jumps to that tab and the panel disappears. In Saved, Return restores.
 - ⌘Return saves (flash "Saved"); ⌥Return hibernates exactly the highlighted tab, even after you reordered browser windows with the panel closed; ⇧⌘C copies the URL.
 - Holding Return must not act repeatedly. ⌘S, ⌘⌫ and ⇧⌘H must not act on the main window while the panel is open.
 - Settings: click the shortcut and press a new one (e.g. ⌃⌥⌘K); the menu bar item shows it and it opens the panel. Pressing Space or ⇧Space alone beeps and keeps recording; Esc cancels and keeps the old one. Turn Off disables it. Relaunch: the choice is kept.
@@ -77,7 +77,7 @@
 
 ## Shortcut checks',
 
-- Check the View and Tabs menus: items are enabled only when something is selected, and each shown shortcut works (⌘1/⌘2, ⌘R, ⌘S, ⇧⌘H, ⌘⌫, ⇧⌘B, ⇧⌘C, ⇧⌘O; on Tab Shelf ⌘O, ⌥⌘O).
+- Check the View and Tabs menus: items are enabled only when something is selected, and each shown shortcut works (⌘1/⌘2, ⌘R, ⌘S, ⇧⌘H, ⌘⌫, ⇧⌘B, ⇧⌘C, ⇧⌘O; on Saved ⌘O, ⌥⌘O).
 - ⇧⌘H, ⌘⌫, ⇧⌘O, ⌥⌘O and Delete Records show the same dialog as the toolbar button; Cancel changes nothing.
 - Select tabs, press ⇧⌘H, then change the selection while the dialog is open and confirm: only the tabs that were selected when you pressed the shortcut are hibernated.
 - Click in the search field, type, press ⌘⌫: it deletes the text and does not close tabs.
@@ -86,7 +86,7 @@
 ## Search checks
 
 - Type `b:chrome`, `d:github.com`, `w:2`, `is:dup`, `is:active`, `is:yt`, `-word` and `"two words"` in both screens; results narrow as described in the README.
-- A query typed in Open Tabs must not change the query in Tab Shelf, and vice versa.
+- A query typed in Open Tabs must not change the query in Saved, and vice versa.
 - Confirmation dialogs: the confirm button ("Close N Tabs", "Save and Close…", "Delete Records") is no longer red-on-red.
 
 ## Performance checks

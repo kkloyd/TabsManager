@@ -6,7 +6,7 @@ struct ActiveTabsHeader: View {
     var body: some View {
         HStack(spacing: Design.standardSpacing) {
             VStack(alignment: .leading, spacing: Design.compactSpacing / 2) {
-                Text("Choose tabs to put on your shelf")
+                Text("Choose tabs to save")
                     .font(.title2)
                     .bold()
                 Text(countSummary)

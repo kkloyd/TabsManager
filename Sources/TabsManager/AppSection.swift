@@ -7,7 +7,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .active: "Open Tabs"
-        case .archived: "Tab Shelf"
+        case .archived: "Saved"
         }
     }
 

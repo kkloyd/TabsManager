@@ -1,6 +1,6 @@
 # TabsManager
 
-TabsManager is a local-first macOS tab shelf. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
+TabsManager is a local-first macOS tab manager. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
 
 ## Supported browsers
 
@@ -10,7 +10,7 @@ TabsManager is a local-first macOS tab shelf. It reads tabs from running AppleSc
 
 macOS asks for Automation permission the first time TabsManager reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
 
-## Open Tabs and Tab Shelf
+## Open Tabs and Saved
 
 **Open Tabs** lists the tabs of running browsers, grouped by window or by website. It refreshes every 5 seconds (3 or 10 in Settings) while the TabsManager window is focused and the screen is visible. Selection is kept for tabs that are still open.
 
@@ -21,11 +21,11 @@ macOS asks for Automation permission the first time TabsManager reads a browser.
 
 Before closing anything, TabsManager reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
 
-**Tab Shelf** lists saved records by original window. **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
+**Saved** lists saved records by original window. **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
 
 ### How records are matched
 
-Saving a tab again updates its existing record. A record matches when the browser and URL agree and then the browser's own tab ID (window ID for Safari) matches, so reordering windows never overwrites another window's record. Browsers hand out new IDs after a restart or when a page is reopened, so saving it then adds a second record; search `is:dup` on Tab Shelf to find these. Records saved before build 28 are matched by window number until they are saved again.
+Saving a tab again updates its existing record. A record matches when the browser and URL agree and then the browser's own tab ID (window ID for Safari) matches, so reordering windows never overwrites another window's record. Browsers hand out new IDs after a restart or when a page is reopened, so saving it then adds a second record; search `is:dup` on Saved to find these. Records saved before build 28 are matched by window number until they are saved again.
 
 ### Show an existing tab
 
@@ -50,7 +50,7 @@ Chromium-based browsers use stable tab IDs, so reordering tabs or windows and mo
 | Key | Action |
 | --- | --- |
 | ↑ ↓, ⇧↑ ⇧↓, ⌘A | Move, extend, select all |
-| Return or double-click | Show the tab (Open Tabs, one selected) / Restore (Tab Shelf) |
+| Return or double-click | Show the tab (Open Tabs, one selected) / Restore (Saved) |
 | Esc | Clear the selection |
 | ⌘C | Copy selected URLs |
 | Right-click | Acts on the clicked row, or on the whole selection if the row is part of it |
@@ -61,7 +61,7 @@ Chromium-based browsers use stable tab IDs, so reordering tabs or windows and mo
 | --- | --- |
 | ⌘F | Focus search |
 | ↓ | Move into the list, selecting the first result if nothing is selected |
-| Return | Show (Open Tabs) or restore (Tab Shelf) the top result |
+| Return | Show (Open Tabs) or restore (Saved) the top result |
 | Esc | Clear the query; on an empty query, move to the list |
 
 Headers show "X of Y shown" while a search is active. While typing in the field, ⌘Z and ⌘⌫ edit text.
@@ -70,9 +70,9 @@ Headers show "X of Y shown" while a search is active. While typing in the field,
 
 Every action is in the View and Tabs menus. Hibernate, Close Tabs, Open & Remove and Delete Records confirm first, whether started from the toolbar, a shortcut or the right-click menu; Open with Velja confirms from the toolbar and ⇧⌘O. Confirm with Return; Esc cancels.
 
-| Key | Open Tabs | Tab Shelf |
+| Key | Open Tabs | Saved |
 | --- | --- | --- |
-| ⌘1 / ⌘2 | Show Open Tabs / Tab Shelf | same |
+| ⌘1 / ⌘2 | Show Open Tabs / Saved | same |
 | ⌘R | Refresh | — |
 | ⌘S | Save Snapshot | — |
 | ⇧⌘H | Hibernate… | — |
@@ -106,9 +106,9 @@ Repeating a filter matches either value (`w:1 w:2`); different filters must all 
 
 ## Quick Switcher
 
-Press **⌥Space** in any app to search open tabs in a floating panel. It shows the last scan at once and rescans in the background. **Tab** switches between open tabs and the shelf. Up to 50 results are listed.
+Press **⌥Space** in any app to search open tabs in a floating panel. It shows the last scan at once and rescans in the background. **Tab** switches between open and saved tabs. Up to 50 results are listed.
 
-| Key | Open tabs | Shelf |
+| Key | Open tabs | Saved |
 | --- | --- | --- |
 | ↑ ↓ | Move | Move |
 | Return or double-click | Show the tab | Restore |
@@ -144,6 +144,8 @@ Packaging/install.sh
 ```
 
 The script signs ad hoc unless `SIGN_IDENTITY` names a certificate. Manual checks are in [Packaging/TESTING.md](Packaging/TESTING.md).
+
+The app icon is drawn in `Packaging/AppIcon.svg`. After editing it, run `swift Packaging/make-icon.swift` to rebuild `AppIcon.icns` and the preview PNG.
 
 The app was called TabShelf up to build 32. The script quits and deletes `/Applications/TabShelf.app`. On first launch TabsManager moves `~/Library/Application Support/TabShelf` to `TabsManager` (only if the new folder does not exist) and copies the old settings. Grant Accessibility and Automation again, and turn on launch at login again in Settings.
 

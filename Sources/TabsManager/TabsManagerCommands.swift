@@ -19,7 +19,7 @@ struct TabsManagerCommands: Commands {
             Divider()
             Button("Open Tabs") { model.section = .active }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("Tab Shelf") { model.section = .archived }
+            Button("Saved") { model.section = .archived }
                 .keyboardShortcut("2", modifiers: .command)
             Divider()
             Button("Group by Window") { model.openGrouping = .window }
