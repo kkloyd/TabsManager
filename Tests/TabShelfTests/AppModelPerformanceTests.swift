@@ -242,6 +242,70 @@ struct AppModelPerformanceTests {
         #expect(model.selectedOpenTabIDs == [model.openTabs[0].id]) // hidden a.com/2 is not added
     }
 
+    @Test
+    func deleteRegistersUndoThatRestoresRecords() async throws {
+        let (model, repository, records, directory) = try await archiveFixture()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manager = UndoManager()
+        model.undoManager = manager
+
+        await model.deleteArchiveRecords(ids: [records[0].id])
+        #expect(manager.canUndo)
+        #expect(manager.undoActionName == "Delete 1 Record")
+        manager.undo()
+        for _ in 0..<200 where model.archivedTabs.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(Set(model.archivedTabs.map(\.id)) == Set(records.map(\.id)))
+        for _ in 0..<200 {
+            if try await repository.load().count == 2 { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await repository.load().count == 2)
+        #expect(!manager.canRedo)
+    }
+
+    @Test
+    func revertArchiveKeepsRecordsSavedSince() async throws {
+        let (model, repository, records, directory) = try await archiveFixture()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // Undo "save of record 0": remove it, but record 1 (saved since) must stay.
+        await model.revertArchive(removing: [records[0].id], restoring: [])
+        #expect(model.archivedTabs.map(\.id) == [records[1].id])
+        await model.revertArchive(removing: [], restoring: [records[0]])
+        #expect(Set(try await repository.load().map(\.id)) == Set(records.map(\.id)))
+        // Restoring something already present does not duplicate it.
+        await model.revertArchive(removing: [], restoring: [records[0]])
+        #expect(model.archivedTabs.count == 2)
+    }
+
+    @Test
+    func failedUndoSaveRaisesAlertAndKeepsState() async throws {
+        let (model, _, records, directory) = try await archiveFixture()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "archive.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+
+        await model.revertArchive(removing: [records[0].id], restoring: [])
+        #expect(model.alert != nil)
+        #expect(model.archivedTabs.count == 2)
+    }
+
+    private func archiveFixture() async throws -> (AppModel, ArchiveRepository, [ArchivedTab], URL) {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let repository = ArchiveRepository(fileURL: directory.appending(path: "archive.json"))
+        let records = [
+            ArchivedTab(openTab: tab("1", title: "A")),
+            ArchivedTab(openTab: tab("2", title: "B", position: 2))
+        ]
+        try await repository.save(records)
+        let model = AppModel(repository: repository)
+        await model.loadArchive()
+        return (model, repository, records, directory)
+    }
+
     private func site(_ id: String, _ url: String, position: Int) -> OpenTab {
         OpenTab(browser: .chromium, windowIndex: 1, tabIndex: position, title: "T\(id)",
                 url: URL(string: url)!, isActive: false,

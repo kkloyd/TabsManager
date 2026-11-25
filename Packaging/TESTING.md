@@ -41,6 +41,14 @@
 - The 5-second auto-refresh must not drop the selection or the list's keyboard focus.
 - With a search active, headers read "N selected · X of Y shown".
 
+## Undo checks (use disposable tabs and records)
+
+- Save Snapshot, then ⌘Z: the new records disappear and any record it replaced returns. Edit menu reads "Undo Save N Tabs".
+- Hibernate disposable tabs, then ⌘Z: the tabs reopen and the records are removed.
+- Close Tabs, then ⌘Z: the URLs reopen. Delete Records, then ⌘Z: records return. Open & Remove, then ⌘Z: records return and the opened tabs stay.
+- Several actions in a row undo newest first. No Redo is offered.
+- Known limitation: reopened tabs open in the browser's front window, not their original window or position.
+
 ## Duplicate and website checks
 
 - Open the same URL in 3 tabs; press ⌘D (or Duplicates): 2 tabs are selected and one copy (the active one, if any) is left unselected. Close Tabs removes only the copies.

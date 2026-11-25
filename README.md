@@ -40,6 +40,10 @@ Chromium-based browsers use stable tab IDs, so tab/window reordering and moving 
 - Right-click acts on the clicked row, or on the whole selection if the row is part of it.
 - Headers show "X of Y shown" while a search is active.
 
+## Undo
+
+**Edit → Undo** (⌘Z) reverses Save, Hibernate, Close Tabs, Delete Records and Open & Remove, newest first. Undoing a Hibernate reopens the tabs and removes the records only if every tab reopened. Undoing Open & Remove brings the records back but leaves the opened tabs. Reopened tabs open in the browser's front window, not their original window or position. Undo history lasts until the app quits, there is no Redo, and a partly failed action cannot be undone. While typing in the search field, ⌘Z undoes text.
+
 ## Duplicates and websites
 
 **Duplicates** (⌘D) selects every extra copy of a URL open more than once among the tabs currently shown, keeping one of each (the active tab if there is one, otherwise the first). Review the selection, then Close Tabs. **Group by Website** lists tabs under their site (`www.` ignored; non-web URLs under "Other"), biggest sites first, with a **Select Site** button; the choice is remembered. Right-click → **Select Same Website** adds all shown tabs on the same site(s) as the clicked tabs. Window-level actions (Save Window, Hibernate Window) exist only in window grouping.
@@ -62,6 +66,7 @@ Every action is in the menu bar (View and Tabs menus). Destructive actions and V
 | ⇧⌘B | Select Background Tabs | — |
 | ⇧⌘C | Copy URLs | Copy URLs |
 | ⇧⌘O | Open with Velja… | Open with Velja… |
+| ⌘Z | Undo | Undo |
 
 ⌘⌫ keeps deleting text while the search field is being edited.
 

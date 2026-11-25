@@ -25,6 +25,8 @@ final class AppModel {
     var selectedArchivedTabIDs: Set<ArchivedTab.ID> = []
     var alert: AppAlert?
     var pendingConfirmation: PendingConfirmation?
+    /// The window's undo manager, supplied by the root view.
+    @ObservationIgnored weak var undoManager: UndoManager?
     var openGrouping: OpenGrouping = OpenGrouping(
         rawValue: UserDefaults.standard.string(forKey: "openGrouping") ?? ""
     ) ?? .window {
@@ -477,6 +479,9 @@ final class AppModel {
             !selectedTabs.contains { archivedTab.matches($0) }
         }
         archivedTabs = newArchiveTabs + retainedTabs
+        let addedIDs = Set(newArchiveTabs.map(\.id))
+        let retainedIDs = Set(retainedTabs.map(\.id))
+        let replacedRecords = previousArchiveTabs.filter { !retainedIDs.contains($0.id) }
 
         do {
             try await repository.save(archivedTabs)
@@ -506,6 +511,12 @@ final class AppModel {
                     try? await Task.sleep(for: .milliseconds(300))
                     await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
                     statusMessage = "Hibernated \(selectedTabs.count) tabs"
+                    registerUndo("Hibernate \(countLabel(selectedTabs.count, "Tab"))") { model in
+                        // Keep the saved records unless every tab reopened.
+                        if await model.reopen(selectedTabs) {
+                            await model.revertArchive(removing: addedIDs, restoring: replacedRecords)
+                        }
+                    }
                 } else {
                     await refreshTabs(preserveExistingIfEmpty: true)
                     alert = AppAlert(
@@ -516,6 +527,9 @@ final class AppModel {
             } else {
                 statusMessage = "Saved \(addedCount) new tabs and updated \(replacedCount). No browser tabs were closed."
                 selectedOpenTabIDs.subtract(selectedTabs.map(\.id))
+                registerUndo("Save \(countLabel(selectedTabs.count, "Tab"))") { model in
+                    await model.revertArchive(removing: addedIDs, restoring: replacedRecords)
+                }
             }
         } catch {
             archivedTabs = previousArchiveTabs
@@ -572,6 +586,11 @@ final class AppModel {
             try await repository.save(archivedTabs)
             selectedArchivedTabIDs.subtract(openedTabIDs)
             statusMessage = "Opened and removed \(tabs.count) archived tabs"
+            let removed = previousTabs.filter { openedTabIDs.contains($0.id) }
+            registerUndo("Open & Remove \(countLabel(removed.count, "Record"))") { model in
+                // The opened browser tabs are left alone; only the records come back.
+                await model.revertArchive(removing: [], restoring: removed)
+            }
         } catch {
             archivedTabs = previousTabs
             show(
@@ -614,6 +633,9 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(300))
             await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
             statusMessage = "Closed \(selectedTabs.count) tabs in the browser"
+            registerUndo("Close \(countLabel(selectedTabs.count, "Tab"))") { model in
+                _ = await model.reopen(selectedTabs)
+            }
         } else {
             await refreshTabs(preserveExistingIfEmpty: true)
             alert = AppAlert(
@@ -635,10 +657,63 @@ final class AppModel {
             try await repository.save(archivedTabs)
             selectedArchivedTabIDs.subtract(ids)
             statusMessage = "Removed selected archive records"
+            let removed = previousTabs.filter { ids.contains($0.id) }
+            if !removed.isEmpty {
+                registerUndo("Delete \(countLabel(removed.count, "Record"))") { model in
+                    await model.revertArchive(removing: [], restoring: removed)
+                }
+            }
         } catch {
             archivedTabs = previousTabs
             show(error: error, title: "Could not update the archive")
         }
+    }
+
+    // MARK: - Undo
+
+    /// Takes one change back out of the archive. Works on the difference, not on a
+    /// whole earlier copy, so saves made in the meantime are never overwritten.
+    func revertArchive(removing added: Set<ArchivedTab.ID>, restoring removed: [ArchivedTab]) async {
+        let previousTabs = archivedTabs
+        let kept = archivedTabs.filter { !added.contains($0.id) }
+        let keptIDs = Set(kept.map(\.id))
+        archivedTabs = (kept + removed.filter { !keptIDs.contains($0.id) })
+            .sorted { $0.archivedAt > $1.archivedAt }
+
+        do {
+            try await repository.save(archivedTabs)
+            statusMessage = "Undone"
+        } catch {
+            archivedTabs = previousTabs
+            show(error: error, title: "Could not undo")
+        }
+    }
+
+    /// Reopens closed tabs in their browsers (in the front window). False if any failed.
+    func reopen(_ tabs: [OpenTab]) async -> Bool {
+        let warnings = await automation.restore(tabs.map { ArchivedTab(openTab: $0) })
+        guard warnings.isEmpty else {
+            alert = AppAlert(title: "Some tabs could not be reopened", message: warnings.joined(separator: "\n"))
+            return false
+        }
+        statusMessage = "Reopened \(countLabel(tabs.count, "tab"))"
+        await refreshTabs(preserveExistingIfEmpty: true)
+        return true
+    }
+
+    /// Redo is deliberately not registered.
+    private func registerUndo(_ name: String, _ operation: @escaping @MainActor (AppModel) async -> Void) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated {
+                _ = Task { await operation(target) }
+            }
+        }
+        undoManager.setActionName(name)
+    }
+
+    private func countLabel(_ count: Int, _ noun: String) -> String {
+        "\(count) \(noun)\(count == 1 ? "" : "s")"
     }
 
     func loadArchive() async {

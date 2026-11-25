@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @Bindable var model: AppModel
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         NavigationSplitView {
@@ -18,6 +19,8 @@ struct RootView: View {
             .navigationTitle(model.section.title)
         }
         .task(model.start)
+        .onAppear { model.undoManager = undoManager }
+        .onChange(of: undoManager) { model.undoManager = undoManager }
         .confirmationDialog(
             model.pendingConfirmation?.title ?? "",
             isPresented: Binding(
