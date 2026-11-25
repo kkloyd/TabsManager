@@ -18,14 +18,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Quick Switcher") {
-                Picker("Shortcut", selection: $hotKey.preset) {
-                    ForEach(HotKeyPreset.allCases) { Text($0.title).tag($0) }
-                }
+                LabeledContent("Shortcut") { ShortcutRecorder(hotKey: hotKey) }
                 if hotKey.registrationFailed {
                     Text("This shortcut could not be registered. Another app may be using it.")
                         .foregroundStyle(.red)
                 }
-                Text("If nothing happens when you press it, another app is probably taking it. Choose a different one.")
+                Text("If nothing happens when you press it, another app is probably taking it. ⌃Space and ⌃⌥Space switch input sources in macOS; ⌥Space is used by some code editors.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

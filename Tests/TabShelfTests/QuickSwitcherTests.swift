@@ -111,11 +111,35 @@ struct QuickSwitcherTests {
     }
 
     @Test
-    func hotKeyPresets() {
-        #expect(HotKeyPreset.optionSpace.combo == HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)))
-        #expect(HotKeyPreset.controlOptionSpace.combo?.modifiers == UInt32(controlKey | optionKey))
-        #expect(HotKeyPreset.optionCommandT.combo?.keyCode == UInt32(kVK_ANSI_T))
-        #expect(HotKeyPreset.off.combo == nil)
+    func recordedShortcutsNeedACommandOptionOrControlModifier() {
+        let space = UInt16(kVK_Space)
+        #expect(HotKeyCombo(keyCode: space, flags: [.option]) == .optionSpace)
+        #expect(HotKeyCombo(keyCode: space, flags: []) == nil)
+        #expect(HotKeyCombo(keyCode: space, flags: [.shift]) == nil)
+        #expect(HotKeyCombo(keyCode: UInt16(kVK_Escape), flags: [.command]) == nil)
+        #expect(HotKeyCombo(keyCode: UInt16(kVK_F5), flags: [])?.title == "F5")
+        let combo = HotKeyCombo(keyCode: space, flags: [.control, .option, .shift, .command])
+        #expect(combo?.title == "⌃⌥⇧⌘Space")
+        #expect(combo?.modifiers == UInt32(controlKey | optionKey | shiftKey | cmdKey))
+    }
+
+    @Test
+    func storedShortcutRoundTripsAndOldPresetsMigrate() throws {
+        let suite = "TabShelfTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(GlobalHotKey.storedCombo(in: defaults) == .optionSpace)
+        defaults.set("optionCommandT", forKey: "quickSwitcherHotKey")
+        #expect(GlobalHotKey.storedCombo(in: defaults)?.keyCode == UInt32(kVK_ANSI_T))
+        defaults.set("off", forKey: "quickSwitcherHotKey")
+        #expect(GlobalHotKey.storedCombo(in: defaults) == nil)
+
+        let custom = HotKeyCombo(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(controlKey | cmdKey))
+        defaults.set(custom.storageValue, forKey: "quickSwitcherShortcut")
+        #expect(GlobalHotKey.storedCombo(in: defaults) == custom)
+        defaults.set("off", forKey: "quickSwitcherShortcut")
+        #expect(GlobalHotKey.storedCombo(in: defaults) == nil)
     }
 
     @Test

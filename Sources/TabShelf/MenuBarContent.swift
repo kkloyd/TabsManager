@@ -5,8 +5,7 @@ struct MenuBarContent: View {
 
     var body: some View {
         Button(
-            services.hotKey.preset == .off
-                ? "Quick Switcher" : "Quick Switcher (\(services.hotKey.preset.title))"
+            services.hotKey.combo.map { "Quick Switcher (\($0.title))" } ?? "Quick Switcher"
         ) {
             // After the menu has closed, or the panel would lose focus right away.
             Task { services.quickSwitcher.show() }
