@@ -29,12 +29,15 @@ struct RootView: View {
             model.pendingConfirmation?.title ?? "",
             isPresented: Binding(
                 get: { model.pendingConfirmation != nil },
-                set: { if !$0 { model.pendingConfirmation = nil } }
+                // Any dismissal that is not the confirm button counts as Cancel.
+                set: { if !$0 { model.cancelConfirmation() } }
             ),
             titleVisibility: .visible,
             presenting: model.pendingConfirmation
         ) { confirmation in
             Button(confirmation.confirmLabel) {
+                // Cleared before the dialog closes, so dismissal is not read as Cancel.
+                model.pendingConfirmation = nil
                 Task { await model.confirm(confirmation) }
             }
         } message: { confirmation in

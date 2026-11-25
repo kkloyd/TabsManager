@@ -93,5 +93,37 @@ struct CloseSafetyTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(await fake.restored.map(\.url.absoluteString) == ["https://example.com/a"])
+        #expect(model.pendingConfirmation == nil)
+    }
+
+    @Test
+    func undoReopeningManyTabsAsksFirstAndCancelKeepsIt() async throws {
+        let (model, fake, directory) = makeModel()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manager = UndoManager()
+        model.undoManager = manager
+        let count = AppModel.undoReopenConfirmationThreshold + 1
+        let tabs = (1...count).map { tab("t\($0)", window: 1, position: $0) }
+        model.applyOpenSnapshot(tabs)
+        await fake.setScan(tabs)
+
+        await model.closeTabs(ids: Set(model.openTabs.map(\.id)))
+        manager.undo()
+        let pending = try #require(model.pendingConfirmation)
+        #expect(pending.confirmLabel == "Reopen \(count) Tabs")
+        #expect(await fake.restored.isEmpty)
+
+        // Cancel: nothing opens, and the undo is offered again.
+        model.cancelConfirmation()
+        #expect(model.pendingConfirmation == nil)
+        #expect(manager.canUndo)
+        #expect(manager.undoActionName == "Close \(count) Tabs")
+
+        manager.undo()
+        let again = try #require(model.pendingConfirmation)
+        model.pendingConfirmation = nil
+        await model.confirm(again)
+        #expect(await fake.restored.count == count)
+        #expect(!manager.canUndo)
     }
 }

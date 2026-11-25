@@ -124,6 +124,7 @@ The app keeps running after its window is closed; reopen it from the menu bar ic
 **Edit → Undo** (⌘Z) reverses Save, Hibernate, Close Tabs, Delete Records and Open & Remove, newest first.
 
 - Undoing Hibernate or Close Tabs reopens the tabs in the browser's front window, not their original position. Undoing Hibernate removes the new records only if every tab reopened.
+- If that would reopen more than 10 tabs, TabShelf asks first. Cancel opens nothing and keeps the step, so ⌘Z offers it again.
 - Undoing Open & Remove brings the records back and leaves the opened tabs.
 - Undo changes only the records that action added or removed, so later saves are kept.
 - History lasts until the app quits. There is no Redo, and an action that partly failed cannot be undone.

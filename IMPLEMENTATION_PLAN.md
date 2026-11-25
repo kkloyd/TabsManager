@@ -564,12 +564,13 @@ If `register` returns false, show "Shortcut is in use by another app" in Setting
 
 ## Status and deviations (2026-11-25)
 
-All phases are done; 0.4.0 is build 30. Where the result differs from this plan:
+All phases are done; 0.4.0 is build 31. Where the result differs from this plan:
 
 - **Undo (Phase 6)** reverts by diff (the records an action added or removed), not by restoring a copy of the whole archive. A whole-archive restore would erase saves made after the action.
 - **Close safety** was not in the plan. Every close (Hibernate, Close Tabs, Hibernate Window, ⌥Return in the switcher) reads the tabs again first and closes nothing if a tab moved or disappeared, because closing is by window and tab position. This costs one extra scan (about 0.4–1.7 s) per close.
 - **Hibernate Window confirmation** stores tab IDs, not the window position, so reordering windows while the dialog is open cannot hit another window.
 - **Archive safety**: a save is refused while the archive has not loaded or failed to load, so it can never overwrite the file with an empty list.
+- **Large undo** of Hibernate or Close Tabs (more than 10 tabs) asks before reopening; Cancel puts the step back on the undo stack.
 - **Dialog buttons** use the default style instead of the destructive role (red on red was hard to read). Return now confirms them.
 - **Test seam**: `BrowserAutomating` protocol with a fake, so model tests exercise save, close and undo without a browser.
 - Selection survives auto-refresh because the model keeps IDs that are still present; keyboard focus is not restored explicitly.

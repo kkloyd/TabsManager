@@ -5,6 +5,9 @@ import TabShelfCore
 /// requested through the model so toolbar buttons, menus, shortcuts and context
 /// menus all show the same dialog. The targets are captured when the dialog is
 /// requested, so a background refresh cannot change what gets confirmed.
+/// An undo step; it runs on the main actor with the model.
+typealias UndoOperation = @MainActor (AppModel) async -> Void
+
 enum PendingConfirmation: Identifiable {
     case hibernate(ids: Set<OpenTab.ID>)
     case closeTabs(ids: Set<OpenTab.ID>)
@@ -13,6 +16,8 @@ enum PendingConfirmation: Identifiable {
     case openAndRemove(ids: Set<ArchivedTab.ID>)
     case openAndRemoveWindow(ArchivedWindowGroup)
     case openWithVelja(urls: [URL])
+    /// Undo of Hibernate or Close Tabs that would reopen many tabs.
+    case undoReopen(name: String, count: Int, operation: UndoOperation)
 
     var id: String {
         switch self {
@@ -23,6 +28,7 @@ enum PendingConfirmation: Identifiable {
         case .openAndRemove: "openAndRemove"
         case .openAndRemoveWindow(let group): "openAndRemoveWindow-\(group.id)"
         case .openWithVelja: "openWithVelja"
+        case .undoReopen: "undoReopen"
         }
     }
 
@@ -35,6 +41,7 @@ enum PendingConfirmation: Identifiable {
         case .openAndRemove: "Open and remove selected records?"
         case .openAndRemoveWindow: "Open and remove this window?"
         case .openWithVelja: "Open selected tabs with Velja?"
+        case .undoReopen(let name, _, _): "Undo \(name)?"
         }
     }
 
@@ -47,6 +54,7 @@ enum PendingConfirmation: Identifiable {
         case .openAndRemove(let ids): "Open & Remove \(ids.count) Records"
         case .openAndRemoveWindow(let group): "Open & Remove \(group.tabs.count) Records"
         case .openWithVelja(let urls): "Open \(urls.count) Tabs"
+        case .undoReopen(_, let count, _): "Reopen \(count) Tabs"
         }
     }
 
@@ -66,6 +74,8 @@ enum PendingConfirmation: Identifiable {
             "The records are removed only after every tab opens successfully."
         case .openWithVelja(let urls):
             "Choose a browser in Velja for these \(urls.count) links. Original tabs stay open and saved records stay on the shelf."
+        case .undoReopen(_, let count, _):
+            "This opens \(count) tabs in the browser's front window. Cancel keeps the undo available."
         }
     }
 }

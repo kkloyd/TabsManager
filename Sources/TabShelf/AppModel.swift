@@ -523,7 +523,9 @@ final class AppModel {
                     try? await Task.sleep(for: .milliseconds(300))
                     await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
                     statusMessage = "Hibernated \(selectedTabs.count) tabs"
-                    registerUndo("Hibernate \(countLabel(selectedTabs.count, "Tab"))") { model in
+                    registerUndo(
+                        "Hibernate \(countLabel(selectedTabs.count, "Tab"))", reopening: selectedTabs.count
+                    ) { model in
                         // Keep the saved records unless every tab reopened.
                         if await model.reopen(selectedTabs) {
                             await model.revertArchive(removing: addedIDs, restoring: replacedRecords)
@@ -639,7 +641,7 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(300))
             await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
             statusMessage = "Closed \(selectedTabs.count) tabs in the browser"
-            registerUndo("Close \(countLabel(selectedTabs.count, "Tab"))") { model in
+            registerUndo("Close \(countLabel(selectedTabs.count, "Tab"))", reopening: selectedTabs.count) { model in
                 _ = await model.reopen(selectedTabs)
             }
         } else {
@@ -707,15 +709,31 @@ final class AppModel {
         return true
     }
 
-    /// Redo is deliberately not registered.
-    private func registerUndo(_ name: String, _ operation: @escaping @MainActor (AppModel) async -> Void) {
+    /// Undo that would reopen more tabs than this asks first.
+    static let undoReopenConfirmationThreshold = 10
+
+    /// Redo is deliberately not registered. `reopening` is how many browser tabs the
+    /// undo opens; above the threshold it waits for a confirmation instead of running.
+    private func registerUndo(_ name: String, reopening count: Int = 0, _ operation: @escaping UndoOperation) {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { target in
             MainActor.assumeIsolated {
-                _ = Task { await operation(target) }
+                if count > Self.undoReopenConfirmationThreshold {
+                    target.pendingConfirmation = .undoReopen(name: name, count: count, operation: operation)
+                } else {
+                    _ = Task { await operation(target) }
+                }
             }
         }
         undoManager.setActionName(name)
+    }
+
+    /// A cancelled undo goes back on the undo stack, so ⌘Z can offer it again.
+    func cancelConfirmation() {
+        if case .undoReopen(let name, let count, let operation) = pendingConfirmation {
+            registerUndo(name, reopening: count, operation)
+        }
+        pendingConfirmation = nil
     }
 
     private func countLabel(_ count: Int, _ noun: String) -> String {
@@ -810,6 +828,7 @@ extension AppModel {
         case .openAndRemove(let ids): await openAndRemove(ids: ids)
         case .openAndRemoveWindow(let group): await openAndRemoveWindow(group)
         case .openWithVelja(let urls): await openWithVelja(urls)
+        case .undoReopen(_, _, let operation): await operation(self)
         }
     }
 }

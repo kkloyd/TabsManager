@@ -62,6 +62,7 @@
 
 - Save Snapshot, then ⌘Z: the new records disappear and any record it replaced returns. Edit menu reads "Undo Save N Tabs".
 - Hibernate disposable tabs, then ⌘Z: the tabs reopen and the records are removed.
+- Close 11 or more disposable tabs, then ⌘Z: a "Reopen N Tabs" confirmation appears. Cancel (or Esc) opens nothing; ⌘Z asks again; confirm reopens them. With 10 or fewer, ⌘Z reopens at once.
 - Close Tabs, then ⌘Z: the URLs reopen. Delete Records, then ⌘Z: records return. Open & Remove, then ⌘Z: records return and the opened tabs stay.
 - Several actions in a row undo newest first. No Redo is offered.
 - Known limitation: reopened tabs open in the browser's front window, not their original window or position.
