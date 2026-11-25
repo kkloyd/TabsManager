@@ -19,7 +19,7 @@ macOS asks for Automation permission the first time TabShelf reads a browser. De
 - **Close Tabs** closes them without saving.
 - A window header offers **Save Window** and **Hibernate Window**. Hibernate Window always covers every tab in that window, including tabs hidden by search.
 
-Before closing anything, TabShelf reads the tabs again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
+Before closing anything, TabShelf reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
 
 **Tab Shelf** lists saved records by original window. **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
 
@@ -117,7 +117,7 @@ Press **⌥Space** in any app to search open tabs in a floating panel. It shows 
 | ⇧⌘C | Copy URL | Copy URL |
 | Esc or click elsewhere | Close | Close |
 
-The app keeps running after its window is closed; reopen it from the menu bar icon (**Open TabShelf Window**) or the Dock, and quit with ⌘Q. **Settings** changes or turns off the hotkey (⌥Space, ⌃⌥Space, ⌥⌘T), hides the menu bar icon, enables launch at login and sets the refresh interval. If another app already uses ⌥Space, pick another shortcut there.
+The app keeps running after its window is closed; reopen it from the menu bar icon (**Open TabShelf Window**) or the Dock, and quit with ⌘Q. **Settings** records any other hotkey (click the shortcut, press the new keys; it needs ⌘, ⌥ or ⌃) or turns it off, hides the menu bar icon, enables launch at login and sets the refresh interval. If another app already uses ⌥Space (some code editors do), record another one. Avoid ⌃Space and ⌃⌥Space: macOS uses them to switch input sources.
 
 ## Undo
 
