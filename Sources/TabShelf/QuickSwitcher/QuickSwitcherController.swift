@@ -168,7 +168,8 @@ final class QuickSwitcherController: NSObject, NSWindowDelegate {
         guard !state.isBusy, state.mode == .open, let item = state.selected else { return }
         state.flash = "Hibernating…"
         run { [model] in
-            await model.hibernateAfterRefresh(id: item.id) ? "Hibernated" : "Tab changed, nothing closed"
+            // If the tab changed, the model raises an alert and run() shows the main window.
+            await model.hibernate(ids: [item.id]) ? "Hibernated" : nil
         }
     }
 

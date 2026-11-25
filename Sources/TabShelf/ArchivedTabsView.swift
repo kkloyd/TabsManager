@@ -32,8 +32,7 @@ struct ArchivedTabsView: View {
                     .help("Restore Tabs (⌘O)")
 
                 OpenSelectedWithVeljaButton(
-                    urls: model.selectedArchivedURLs,
-                    isOpening: model.isOpeningWithVelja,
+                    isEnabled: model.selectedArchivedCount > 0 && !model.isOpeningWithVelja,
                     request: model.requestOpenWithVeljaSelected
                 )
 

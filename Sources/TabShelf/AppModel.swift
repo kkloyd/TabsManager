@@ -67,11 +67,11 @@ final class AppModel {
     /// False until the archive was read. Saving before that would overwrite it.
     @ObservationIgnored private(set) var isArchiveLoaded = false
 
-    private let automation: BrowserAutomation
+    private let automation: any BrowserAutomating
     private let repository: ArchiveRepository
 
     init(
-        automation: BrowserAutomation = BrowserAutomation(),
+        automation: any BrowserAutomating = BrowserAutomation(),
         repository: ArchiveRepository = ArchiveRepository()
     ) {
         self.automation = automation
@@ -433,13 +433,11 @@ final class AppModel {
         await saveSnapshot(of: tabs, closeAfterSaving: false)
     }
 
-    func hibernateSelectedTabs() async {
-        await hibernate(ids: selectedOpenTabIDs)
-    }
-
-    func hibernate(ids: Set<OpenTab.ID>) async {
-        let tabs = openTabs.filter { ids.contains($0.id) }
-        await saveSnapshot(of: tabs, closeAfterSaving: true)
+    /// Saves, then closes. Returns false when nothing was closed.
+    @discardableResult
+    func hibernate(ids: Set<OpenTab.ID>) async -> Bool {
+        guard let tabs = await tabsForClosing(ids) else { return false }
+        return await saveSnapshot(of: tabs, closeAfterSaving: true)
     }
 
     func saveWindow(_ key: BrowserWindowKey) async {
@@ -449,26 +447,36 @@ final class AppModel {
         await saveSnapshot(of: windowTabs, closeAfterSaving: false)
     }
 
-    func hibernateWindow(_ key: BrowserWindowKey) async {
-        let windowTabs = openTabs.filter {
-            $0.browser == key.browser && $0.windowIndex == key.windowIndex
+    /// Closing goes by window and tab position, which can change at any moment. So scan
+    /// again right before closing, and close nothing if any chosen tab can no longer be
+    /// identified (closed, navigated, or a Safari tab whose URL is no longer unique).
+    private func tabsForClosing(_ ids: Set<OpenTab.ID>) async -> [OpenTab]? {
+        guard !ids.isEmpty else { return nil }
+        while isRefreshing {
+            try? await Task.sleep(for: .milliseconds(50))
         }
-        await saveSnapshot(of: windowTabs, closeAfterSaving: true)
+        await refreshTabs()
+        let tabs = openTabs.filter { ids.contains($0.id) }
+        guard tabs.count == ids.count else {
+            let missing = ids.count - tabs.count
+            alert = AppAlert(
+                title: "Nothing was closed",
+                message: "\(countLabel(missing, "tab")) changed or closed since the list was read. Check the list and try again."
+            )
+            return nil
+        }
+        return tabs
     }
 
-    func openTabCount(in key: BrowserWindowKey) -> Int {
-        openTabs.count {
-            $0.browser == key.browser && $0.windowIndex == key.windowIndex
-        }
-    }
-
+    /// Returns false when nothing was saved, or when closing left tabs open.
+    @discardableResult
     private func saveSnapshot(
         of selectedTabs: [OpenTab],
         closeAfterSaving: Bool
-    ) async {
-        guard !selectedTabs.isEmpty else { return }
+    ) async -> Bool {
+        guard !selectedTabs.isEmpty else { return false }
         // Never write over an archive that has not been read (loadArchive reports why).
-        guard await ensureArchiveLoaded() else { return }
+        guard await ensureArchiveLoaded() else { return false }
 
         let snapshotID = UUID()
         let archivedAt = Date.now
@@ -527,6 +535,7 @@ final class AppModel {
                         title: "Some tabs stayed open",
                         message: warnings.joined(separator: "\n")
                     )
+                    return false
                 }
             } else {
                 statusMessage = "Saved \(addedCount) new tabs and updated \(replacedCount). No browser tabs were closed."
@@ -535,9 +544,11 @@ final class AppModel {
                     await model.revertArchive(removing: addedIDs, restoring: replacedRecords)
                 }
             }
+            return true
         } catch {
             archivedTabs = previousArchiveTabs
             show(error: error, title: "Could not save snapshot")
+            return false
         }
     }
 
@@ -556,10 +567,6 @@ final class AppModel {
         if !warnings.isEmpty {
             alert = AppAlert(title: "Some tabs could not be restored", message: warnings.joined(separator: "\n"))
         }
-    }
-
-    func openAndRemoveSelectedTabs() async {
-        await openAndRemove(ids: selectedArchivedTabIDs)
     }
 
     func openAndRemove(ids: Set<ArchivedTab.ID>) async {
@@ -604,14 +611,9 @@ final class AppModel {
         }
     }
 
-    func deleteSelectedTabs() async {
-        await closeTabs(ids: selectedOpenTabIDs)
-    }
-
     /// Closes tabs in the browser without saving them.
     func closeTabs(ids: Set<OpenTab.ID>) async {
-        let selectedTabs = openTabs.filter { ids.contains($0.id) }
-        guard !selectedTabs.isEmpty else { return }
+        guard let selectedTabs = await tabsForClosing(ids) else { return }
 
         let selectedIDs = Set(selectedTabs.map(\.id))
         let entireWindows = Set(
@@ -726,24 +728,6 @@ final class AppModel {
         return isArchiveLoaded
     }
 
-    /// Hibernates one tab from a possibly old list. Closing goes by window and tab
-    /// position, so scan again first and do nothing if the tab cannot be found.
-    func hibernateAfterRefresh(
-        id: OpenTab.ID, refresh: (@MainActor () async -> Void)? = nil
-    ) async -> Bool {
-        while isRefreshing {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        if let refresh {
-            await refresh()
-        } else {
-            await refreshTabs()
-        }
-        guard openTab(id: id) != nil else { return false }
-        await hibernate(ids: [id])
-        return true
-    }
-
     func loadArchive() async {
         do {
             archivedTabs = try await repository.load().sorted { $0.archivedAt > $1.archivedAt }
@@ -775,9 +759,14 @@ extension AppModel {
 
     func requestCloseSelected() { requestCloseTabs(ids: selectedOpenTabIDs) }
 
-    func requestHibernateWindow(_ key: BrowserWindowKey, tabCount: Int) {
-        guard tabCount > 0 else { return }
-        pendingConfirmation = .hibernateWindow(key, tabCount: tabCount)
+    /// Captures the window's tabs now (including ones hidden by search), so a window
+    /// reordered while the dialog is open cannot swap in a different window.
+    func requestHibernateWindow(_ key: BrowserWindowKey) {
+        let ids = Set(openTabs.filter {
+            $0.browser == key.browser && $0.windowIndex == key.windowIndex
+        }.map(\.id))
+        guard !ids.isEmpty else { return }
+        pendingConfirmation = .hibernateWindow(ids: ids)
     }
 
     func requestDeleteRecords(ids: Set<ArchivedTab.ID>) {
@@ -816,7 +805,7 @@ extension AppModel {
         switch confirmation {
         case .hibernate(let ids): await hibernate(ids: ids)
         case .closeTabs(let ids): await closeTabs(ids: ids)
-        case .hibernateWindow(let key, _): await hibernateWindow(key)
+        case .hibernateWindow(let ids): await hibernate(ids: ids)
         case .deleteRecords(let ids): await deleteArchiveRecords(ids: ids)
         case .openAndRemove(let ids): await openAndRemove(ids: ids)
         case .openAndRemoveWindow(let group): await openAndRemoveWindow(group)

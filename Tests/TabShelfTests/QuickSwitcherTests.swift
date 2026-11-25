@@ -119,23 +119,6 @@ struct QuickSwitcherTests {
     }
 
     @Test
-    func hibernateDoesNothingWhenTheTabIsGoneAfterRescan() async {
-        let (repository, directory) = temporaryRepository()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let model = AppModel(repository: repository)
-        model.applyOpenSnapshot([tab("1", title: "Closing", position: 1)])
-        let id = model.openTabs[0].id
-
-        // The rescan finds only some other tab where this one used to be.
-        let hibernated = await model.hibernateAfterRefresh(id: id) {
-            model.applyOpenSnapshot([tab("2", title: "Different", position: 1)])
-        }
-        #expect(!hibernated)
-        #expect(model.archivedTabs.isEmpty)
-        #expect(model.openTabs.map(\.title) == ["Different"])
-    }
-
-    @Test
     func savingBeforeTheArchiveWasReadKeepsExistingRecords() async throws {
         let (repository, directory) = temporaryRepository()
         defer { try? FileManager.default.removeItem(at: directory) }

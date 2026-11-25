@@ -46,8 +46,7 @@ struct ActiveTabsView: View {
                     .help("Save Snapshot (⌘S)")
 
                 OpenSelectedWithVeljaButton(
-                    urls: model.selectedOpenURLs,
-                    isOpening: model.isOpeningWithVelja,
+                    isEnabled: model.selectedOpenCount > 0 && !model.isOpeningWithVelja,
                     request: model.requestOpenWithVeljaSelected
                 )
 

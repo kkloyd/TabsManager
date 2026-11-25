@@ -31,9 +31,7 @@ struct ActiveTabsContent: View {
                                     group: group,
                                     selectWindow: { model.selectOpenWindow(group.key) },
                                     saveWindow: { Task { await model.saveWindow(group.key) } },
-                                    hibernateWindow: {
-                                        model.requestHibernateWindow(group.key, tabCount: group.totalTabCount)
-                                    }
+                                    hibernateWindow: { model.requestHibernateWindow(group.key) }
                                 )
                             }
                         }
