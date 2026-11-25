@@ -1,4 +1,4 @@
-# Testing TabShelf 0.3.17
+# Testing TabShelf 0.4.0
 
 1. Keep a few tabs open in one or more supported browsers.
 2. Open TabShelf and approve macOS Automation access when asked.
@@ -24,7 +24,7 @@
 15. Select two web tabs and click the toolbar's **Open with Velja**. Cancel the TabShelf confirmation: nothing should be sent. Repeat and confirm: both URLs should be passed to Velja as one batch. Choose a browser there to open them. Saved records and original tabs must remain.
 16. Leave the bulk confirmation open during refresh: its URL count and confirmed batch must not change. A toolbar action with one selected tab still requires confirmation; a row action never does.
 17. Include a browser-internal URL such as `chrome://newtab` in a batch. An explanatory error should appear and no part of the batch should be opened. Copying such URLs should still work.
-18. In **Open Tabs**, click a row's **Show Tab** button or right-click and choose **Show Tab**. The existing tab and its browser window should come forward without opening a duplicate. Clicking or selecting the title/URL must not show the browser tab. The selection checkbox, Copy URL, and Velja buttons must still perform only their own action.
+18. In **Open Tabs**, click a row's **Show Tab** button or right-click and choose **Show Tab**. The existing tab and its browser window should come forward without opening a duplicate. A single click only selects the row; Return or double-click shows the tab. The selection checkbox, Copy URL, and Velja buttons must still perform only their own action.
 19. Reorder browser windows and tabs before clicking a row. Chromium-based browsers should locate the tab by its browser ID, including after moving it to another window. Minimized target windows should be restored. Close a target tab or quit its browser before clicking: an error should appear, not a replacement tab.
 20. In Safari, use a unique URL within a window: reordering tabs should still show the correct tab. Identical URLs in the same Safari window must report ambiguity instead of guessing; moved, navigated, or closed tabs require a refresh.
 21. In both app sections, confirm the search field is centered in the main toolbar after the window title. Press **Command-F** and confirm the visible search field receives keyboard focus; type and clear a query.
@@ -32,6 +32,11 @@
 23. At the normal window size, confirm the centered search field stays wide. Focus it by clicking or pressing **Command-F**, type a query, and remove focus: its width must remain unchanged with no animation. Resize the window close to its minimum and confirm search compresses without hiding the other toolbar actions. Repeat on both screens.
 
 **Hibernate** closes selected tabs after saving. **Save Snapshot** never closes tabs.
+
+## Close safety checks
+
+- Select a disposable tab, then move it to another position or close it in the browser before confirming Hibernate or Close Tabs. The alert "Nothing was closed" must appear, no record is added, and no other tab closes.
+- Open Hibernate Window's confirmation, then reorder browser windows and confirm: only the window that was asked about closes.
 
 ## Keyboard checks
 
