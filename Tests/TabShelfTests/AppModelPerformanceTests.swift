@@ -293,6 +293,29 @@ struct AppModelPerformanceTests {
         #expect(model.archivedTabs.count == 2)
     }
 
+    @Test
+    func resavingAfterWindowsReorderDoesNotReplaceAnotherWindowsRecord() async {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = AppModel(repository: ArchiveRepository(fileURL: directory.appending(path: "archive.json")))
+        let url = URL(string: "https://example.com/same")!
+        func open(_ tabID: String, window: Int) -> OpenTab {
+            OpenTab(browser: .chromium, windowIndex: window, tabIndex: 1, title: tabID, url: url,
+                    isActive: false, browserWindowID: "window-\(tabID)", browserTabID: tabID)
+        }
+
+        model.applyOpenSnapshot([open("first", window: 1), open("second", window: 2)])
+        await model.saveWindow(BrowserWindowKey(browser: .chromium, windowIndex: 1))
+        // The two windows swap places, then the other one is saved from position 1.
+        model.applyOpenSnapshot([open("second", window: 1), open("first", window: 2)])
+        await model.saveWindow(BrowserWindowKey(browser: .chromium, windowIndex: 1))
+        #expect(Set(model.archivedTabs.map(\.title)) == ["first", "second"])
+
+        // Saving the same tab again still updates its record instead of adding one.
+        await model.saveWindow(BrowserWindowKey(browser: .chromium, windowIndex: 1))
+        #expect(model.archivedTabs.count == 2)
+    }
+
     private func archiveFixture() async throws -> (AppModel, ArchiveRepository, [ArchivedTab], URL) {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let repository = ArchiveRepository(fileURL: directory.appending(path: "archive.json"))

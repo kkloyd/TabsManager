@@ -5,6 +5,8 @@
 3. Select several entries under **Open Tabs** and click **Save Snapshot**.
    You can also click **Save Window** in a window section.
    Saving the same window again updates matching records instead of creating duplicates.
+   Reorder two windows that hold the same URL and save one: the other window's record must remain.
+   After a browser restart, saving again is expected to add a second record.
 4. Confirm that every original browser tab remains open after **Save Snapshot**.
 5. Select a disposable test tab, click **Hibernate**, and confirm the prompt.
 6. Confirm that the tab appears on **Tab Shelf** before it closes in the browser.

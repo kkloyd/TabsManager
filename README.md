@@ -6,6 +6,8 @@ TabShelf is a local-first macOS tab shelf. It reads tabs from running AppleScrip
 
 The **Hibernate** action saves selected tabs locally, then closes them to release browser memory. **Save Snapshot** saves the same records without closing browser tabs.
 
+Saving a tab again updates its existing record. A record is matched by browser, URL and the browser's own tab ID (window ID for Safari), so reordering windows never overwrites another window's record. Browsers hand out new IDs after a restart or when a page is reopened, so saving it again then adds a second record rather than replacing the first; search `is:dup` on Tab Shelf to find these. Records saved before version 28 are still matched by window number until they are saved again.
+
 ## Supported in this MVP
 
 - Read tabs: Safari, Google Chrome, Chromium, Helium, Microsoft Edge, Brave, Vivaldi, and Opera.
