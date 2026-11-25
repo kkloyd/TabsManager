@@ -6,8 +6,8 @@ import TabShelfCore
 /// Closing goes by tab position, so every close rescans first. These use a fake browser.
 @MainActor
 struct CloseSafetyTests {
-    private func tab(_ id: String, window: Int, position: Int) -> OpenTab {
-        OpenTab(browser: .chromium, windowIndex: window, tabIndex: position, title: id,
+    private func tab(_ id: String, window: Int, position: Int, browser: BrowserID = .chromium) -> OpenTab {
+        OpenTab(browser: browser, windowIndex: window, tabIndex: position, title: id,
                 url: URL(string: "https://example.com/\(id)")!, isActive: false,
                 browserWindowID: "w-\(window)", browserTabID: id)
     }
@@ -17,7 +17,8 @@ struct CloseSafetyTests {
         let fake = FakeAutomation()
         let model = AppModel(
             automation: fake,
-            repository: ArchiveRepository(fileURL: directory.appending(path: "archive.json"))
+            repository: ArchiveRepository(fileURL: directory.appending(path: "archive.json")),
+            runningBundleIDs: { Set(BrowserID.allCases.map(\.bundleIdentifier)) }
         )
         return (model, fake, directory)
     }
@@ -125,5 +126,24 @@ struct CloseSafetyTests {
         await model.confirm(again)
         #expect(await fake.restored.count == count)
         #expect(!manager.canUndo)
+    }
+
+    @Test
+    func closeRereadsOnlyTheBrowsersItTouches() async throws {
+        let (model, fake, directory) = makeModel()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let chromium = [tab("a", window: 1, position: 1), tab("b", window: 1, position: 2)]
+        let safari = tab("s", window: 1, position: 1, browser: .safari)
+        model.applyOpenSnapshot(chromium + [safari])
+        await fake.setScan(chromium + [safari])
+        let safariID = try #require(model.openTabs.first { $0.title == "s" }?.id)
+        let id = try #require(model.openTabs.first { $0.title == "a" }?.id)
+
+        await model.closeTabs(ids: [id])
+
+        #expect(await fake.closed.map(\.title) == ["a"])
+        #expect(await fake.reads.allSatisfy { $0 == [.chromium] })
+        #expect(model.openTabs.map(\.title).sorted() == ["b", "s"])
+        #expect(model.openTabs.first { $0.title == "s" }?.id == safariID)
     }
 }

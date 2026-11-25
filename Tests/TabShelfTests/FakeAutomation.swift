@@ -6,13 +6,17 @@ actor FakeAutomation: BrowserAutomating {
     private var scan: [OpenTab] = []
     private(set) var closed: [OpenTab] = []
     private(set) var restored: [ArchivedTab] = []
+    /// The browsers asked for in each read, in order.
+    private(set) var reads: [Set<BrowserID>] = []
 
     func setScan(_ tabs: [OpenTab]) { scan = tabs }
 
     func activate(_ tab: OpenTab) async throws {}
 
     func readTabs(from descriptors: [BrowserDescriptor]) async -> ([OpenTab], [String]) {
-        (scan, [])
+        let wanted = Set(descriptors.map(\.browser))
+        reads.append(wanted)
+        return (scan.filter { wanted.contains($0.browser) }, [])
     }
 
     func restore(_ tabs: [ArchivedTab]) async -> [String] {

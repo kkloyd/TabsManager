@@ -69,13 +69,19 @@ final class AppModel {
 
     private let automation: any BrowserAutomating
     private let repository: ArchiveRepository
+    /// Bundle IDs of running apps; replaceable so tests can pretend browsers run.
+    private let runningBundleIDs: @MainActor () -> Set<String>
 
     init(
         automation: any BrowserAutomating = BrowserAutomation(),
-        repository: ArchiveRepository = ArchiveRepository()
+        repository: ArchiveRepository = ArchiveRepository(),
+        runningBundleIDs: @escaping @MainActor () -> Set<String> = {
+            Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        }
     ) {
         self.automation = automation
         self.repository = repository
+        self.runningBundleIDs = runningBundleIDs
     }
 
     private func rebuildOpenGroups() {
@@ -311,7 +317,9 @@ final class AppModel {
         await refreshTabs()
     }
 
-    func refreshTabs(preserveExistingIfEmpty: Bool = false) async {
+    /// Reads open tabs. With `only`, just those browsers are read and the other
+    /// browsers' tabs are kept as they were (used around closes, where speed matters).
+    func refreshTabs(only browsers: Set<BrowserID>? = nil, preserveExistingIfEmpty: Bool = false) async {
         guard !isRefreshing else { return }
 
         isRefreshing = true
@@ -322,20 +330,26 @@ final class AppModel {
             }
         }
         statusMessage = "Reading tabs…"
-        let existingTabs = openTabs
+        let existingTabs = browsers.map { only in openTabs.filter { only.contains($0.browser) } } ?? openTabs
 
-        let runningBundleIDs = Set(
-            NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
-        )
+        let running = runningBundleIDs()
         runningBrowsers = BrowserID.allCases
-            .filter { runningBundleIDs.contains($0.bundleIdentifier) }
+            .filter { running.contains($0.bundleIdentifier) }
             .map(BrowserDescriptor.init)
 
-        let readableBrowsers = runningBrowsers.filter(\.browser.supportsAppleScriptTabReading)
+        let readableBrowsers = runningBrowsers.filter {
+            $0.browser.supportsAppleScriptTabReading && browsers?.contains($0.browser) ?? true
+        }
         let result = await automation.readTabs(from: readableBrowsers)
         guard !Task.isCancelled else { return }
         if !(preserveExistingIfEmpty && result.0.isEmpty && !existingTabs.isEmpty) {
-            applyOpenSnapshot(result.0)
+            applyOpenSnapshot(result.0, replacing: browsers)
+        }
+        // A partial read only adds warnings; the full read owns the list.
+        guard browsers == nil else {
+            scanWarnings += result.1.filter { !scanWarnings.contains($0) }
+            statusMessage = "Found \(openTabs.count) open tabs"
+            return
         }
         scanWarnings = result.1
         if runningBrowsers.contains(where: { $0.browser == .firefox }) {
@@ -346,8 +360,12 @@ final class AppModel {
         statusMessage = "Found \(openTabs.count) open tabs"
     }
 
-    func applyOpenSnapshot(_ tabs: [OpenTab]) {
-        openTabs = TabIdentity.preservingIDs(in: tabs, from: openTabs).sorted {
+    /// `replacing` limits the update to those browsers; nil replaces everything.
+    func applyOpenSnapshot(_ tabs: [OpenTab], replacing browsers: Set<BrowserID>? = nil) {
+        let previous = browsers.map { only in openTabs.filter { only.contains($0.browser) } } ?? openTabs
+        let kept = browsers.map { only in openTabs.filter { !only.contains($0.browser) } } ?? []
+        let refreshed = tabs.filter { browsers?.contains($0.browser) ?? true }
+        openTabs = (kept + TabIdentity.preservingIDs(in: refreshed, from: previous)).sorted {
             ($0.browser.displayName, $0.windowIndex, $0.tabIndex)
                 < ($1.browser.displayName, $1.windowIndex, $1.tabIndex)
         }
@@ -455,7 +473,8 @@ final class AppModel {
         while isRefreshing {
             try? await Task.sleep(for: .milliseconds(50))
         }
-        await refreshTabs()
+        let browsers = Set(openTabs.filter { ids.contains($0.id) }.map(\.browser))
+        await refreshTabs(only: browsers)
         let tabs = openTabs.filter { ids.contains($0.id) }
         guard tabs.count == ids.count else {
             let missing = ids.count - tabs.count
@@ -521,7 +540,7 @@ final class AppModel {
                     let closedTabIDs = Set(selectedTabs.map(\.id))
                     openTabs.removeAll { closedTabIDs.contains($0.id) }
                     try? await Task.sleep(for: .milliseconds(300))
-                    await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
+                    await refreshTabs(only: Set(selectedTabs.map(\.browser)), preserveExistingIfEmpty: !openTabs.isEmpty)
                     statusMessage = "Hibernated \(selectedTabs.count) tabs"
                     registerUndo(
                         "Hibernate \(countLabel(selectedTabs.count, "Tab"))", reopening: selectedTabs.count
@@ -532,7 +551,7 @@ final class AppModel {
                         }
                     }
                 } else {
-                    await refreshTabs(preserveExistingIfEmpty: true)
+                    await refreshTabs(only: Set(selectedTabs.map(\.browser)), preserveExistingIfEmpty: true)
                     alert = AppAlert(
                         title: "Some tabs stayed open",
                         message: warnings.joined(separator: "\n")
@@ -639,13 +658,13 @@ final class AppModel {
             let closedTabIDs = Set(selectedTabs.map(\.id))
             openTabs.removeAll { closedTabIDs.contains($0.id) }
             try? await Task.sleep(for: .milliseconds(300))
-            await refreshTabs(preserveExistingIfEmpty: !openTabs.isEmpty)
+            await refreshTabs(only: Set(selectedTabs.map(\.browser)), preserveExistingIfEmpty: !openTabs.isEmpty)
             statusMessage = "Closed \(selectedTabs.count) tabs in the browser"
             registerUndo("Close \(countLabel(selectedTabs.count, "Tab"))", reopening: selectedTabs.count) { model in
                 _ = await model.reopen(selectedTabs)
             }
         } else {
-            await refreshTabs(preserveExistingIfEmpty: true)
+            await refreshTabs(only: Set(selectedTabs.map(\.browser)), preserveExistingIfEmpty: true)
             alert = AppAlert(
                 title: "Some tabs stayed open",
                 message: warnings.joined(separator: "\n")
