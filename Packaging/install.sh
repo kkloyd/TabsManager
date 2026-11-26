@@ -29,4 +29,7 @@ cp Packaging/TESTING.md "$APP/Contents/Resources/TESTING.md"
 cp Packaging/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign "${SIGN_IDENTITY:--}" "$APP/Contents/Helpers/TabsManagerBridge"
 codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
+# Make Finder and the Dock read the icon again instead of a cached one.
+touch "$APP"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 echo "Installed $(defaults read "$APP/Contents/Info" CFBundleShortVersionString) ($(defaults read "$APP/Contents/Info" CFBundleVersion))"
