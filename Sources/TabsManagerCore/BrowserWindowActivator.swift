@@ -5,6 +5,13 @@ import Darwin
 /// App activation alone does not select a specific window's Space. Keep the
 /// WindowServer compatibility code here, shared by every supported browser.
 enum BrowserWindowActivator {
+    /// No window matched the title read when the tab was selected. The page may have
+    /// changed its title since, so the caller can read it again and retry once.
+    struct Unresolved: LocalizedError {
+        let error: BrowserAutomationError
+        var errorDescription: String? { error.localizedDescription }
+    }
+
     @MainActor
     static func activate(
         browser: BrowserID, target: BrowserWindowTarget, diagnostic: inout TabActivationDiagnostic
@@ -42,7 +49,7 @@ enum BrowserWindowActivator {
             try await Task.sleep(for: .milliseconds(50))
         }
         guard let windowID = matchedID else {
-            throw failure("Could not uniquely identify the selected browser window. Refresh Open Tabs and try again.")
+            throw Unresolved(error: failure("Could not uniquely identify the selected browser window. Refresh Open Tabs and try again."))
         }
         diagnostic.selectedWindowID = windowID
         diagnostic.beginStage("load-activation-api")

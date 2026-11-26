@@ -23,18 +23,27 @@ public actor BrowserAutomation {
                     message: "macOS has not approved this build of TabsManager for Accessibility. Quit TabsManager, remove its old entry in System Settings → Privacy & Security → Accessibility, add /Applications/TabsManager.app, and enable it. Then reopen TabsManager. This is needed to identify and focus windows on other Desktops."
                 )
             }
-            diagnostic.beginStage("select-tab")
-            let result = runAppleScript(script.source, arguments: script.arguments)
-            diagnostic.scriptStatus = result.status
-            guard result.status == 0 else {
-                throw BrowserAutomationError.activationFailed(
-                    browser: tab.browser,
-                    message: result.error.isEmpty ? "Refresh Open Tabs and try again." : result.error
-                )
+            // Selecting the tab returns its window's title. If the page retitles itself
+            // afterwards (a reloading tab, a live unread count), select and read it once more.
+            for attempt in 1...2 {
+                diagnostic.beginStage(attempt == 1 ? "select-tab" : "select-tab-again")
+                let result = runAppleScript(script.source, arguments: script.arguments)
+                diagnostic.scriptStatus = result.status
+                guard result.status == 0 else {
+                    throw BrowserAutomationError.activationFailed(
+                        browser: tab.browser,
+                        message: result.error.isEmpty ? "Refresh Open Tabs and try again." : result.error
+                    )
+                }
+                diagnostic.beginStage("parse-window")
+                let target = try BrowserWindowTarget.parse(result.output, browser: tab.browser)
+                do {
+                    try await BrowserWindowActivator.activate(browser: tab.browser, target: target, diagnostic: &diagnostic)
+                    break
+                } catch let unresolved as BrowserWindowActivator.Unresolved {
+                    if attempt == 2 { throw unresolved.error }
+                }
             }
-            diagnostic.beginStage("parse-window")
-            let target = try BrowserWindowTarget.parse(result.output, browser: tab.browser)
-            try await BrowserWindowActivator.activate(browser: tab.browser, target: target, diagnostic: &diagnostic)
             diagnostic.outcome = "success"
             diagnostic.finishTiming()
             _ = try? diagnostic.save()
