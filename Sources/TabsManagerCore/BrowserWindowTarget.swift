@@ -52,6 +52,19 @@ struct BrowserWindowTarget: Sendable {
         return nil
     }
 
+    /// Fallback when no title matches (Chrome's window title format varies): the browser's
+    /// main window, which selecting the tab brought to the browser's front, if its bounds match.
+    func mainWindowID(_ mainID: CGWindowID?, in windows: [[String: Any]]) -> CGWindowID? {
+        guard let mainID else { return nil }
+        let match = windows.contains { window in
+            guard (window[kCGWindowNumber as String] as? NSNumber)?.uint32Value == mainID,
+                  let rect = window[kCGWindowBounds as String] as? NSDictionary,
+                  let actual = CGRect(dictionaryRepresentation: rect) else { return false }
+            return matchesBounds(actual)
+        }
+        return match ? mainID : nil
+    }
+
     func matchesTitle(_ actual: String, browserName: String? = nil) -> Bool {
         let actual = Self.normalized(actual)
         let titles = [title, tabTitle].compactMap { $0.map(Self.normalized) }

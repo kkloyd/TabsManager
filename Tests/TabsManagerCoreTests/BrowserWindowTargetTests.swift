@@ -131,6 +131,16 @@ struct BrowserWindowTargetTests {
         #expect(!target.matchesTitle("(2) Video", browserName: "Google Chrome"))
     }
 
+    @Test
+    func mainWindowFallbackRequiresMatchingBounds() {
+        let rows = [window(id: 7), window(id: 8)]
+        #expect(target.mainWindowID(8, in: rows) == 8)
+        #expect(target.mainWindowID(9, in: rows) == nil)
+        #expect(target.mainWindowID(nil, in: rows) == nil)
+        let elsewhere = BrowserWindowTarget(bounds: CGRect(x: 5000, y: 0, width: 10, height: 10), title: "x")
+        #expect(elsewhere.mainWindowID(8, in: rows) == nil)
+    }
+
     private func window(id: UInt32, pid: Int32 = 42, layer: Int = 0, onScreen: Bool = true) -> [String: Any] {
         [kCGWindowName as String: "Selected tab",
          kCGWindowNumber as String: NSNumber(value: id),

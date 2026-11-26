@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 public actor BrowserAutomation {
@@ -40,8 +41,21 @@ public actor BrowserAutomation {
                 do {
                     try await BrowserWindowActivator.activate(browser: tab.browser, target: target, diagnostic: &diagnostic)
                     break
-                } catch let unresolved as BrowserWindowActivator.Unresolved {
-                    if attempt == 2 { throw unresolved.error }
+                } catch is BrowserWindowActivator.Unresolved where attempt == 2 {
+                    // The tab is selected and its window is the browser's front window; only
+                    // pinpointing it failed. Bring the browser forward rather than show an error.
+                    // macOS switches to that window's Desktop when the app activates.
+                    diagnostic.beginStage("activate-browser")
+                    guard let app = NSRunningApplication.runningApplications(
+                        withBundleIdentifier: tab.browser.bundleIdentifier).first else {
+                        throw BrowserAutomationError.activationFailed(
+                            browser: tab.browser, message: "The browser is no longer running. Refresh Open Tabs.")
+                    }
+                    app.unhide()
+                    app.activate()
+                    diagnostic.matchedBy = "browser-only"
+                } catch is BrowserWindowActivator.Unresolved {
+                    continue
                 }
             }
             diagnostic.outcome = "success"

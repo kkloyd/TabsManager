@@ -7,6 +7,9 @@ struct TabActivationDiagnostic: Encodable, Sendable {
         let id: UInt32
         let bounds: [Double]?
         let titleLength: Int?
+        /// Where the tab title starts inside the window title (characters), nil if absent.
+        /// Shows the browser's title format without recording any title text.
+        var tabTitleOffset: Int? = nil
         let matchesBounds: Bool
         let matchesTitle: Bool
         let onScreen: Bool
@@ -36,6 +39,9 @@ struct TabActivationDiagnostic: Encodable, Sendable {
     var windowVisible: Bool?
     var timingsMilliseconds: [String: Double] = [:]
     var windowLookupAttempts = 0
+    var mainWindowID: UInt32?
+    /// "title", "main-window", or nil before a window was found.
+    var matchedBy: String?
     var desktopVerificationAttempts = 0
 
     private let started = ContinuousClock.now
@@ -46,7 +52,7 @@ struct TabActivationDiagnostic: Encodable, Sendable {
         case stage, outcome, scriptStatus, targetBounds, targetTitleLength, targetTabTitleLength, windows
         case accessibilityReadStatus, selectedWindowID, focusedWindowID, processStatus, frontStatus
         case focusStatus, raiseStatus, browserActive, windowVisible, timingsMilliseconds
-        case windowLookupAttempts, desktopVerificationAttempts
+        case windowLookupAttempts, desktopVerificationAttempts, mainWindowID, matchedBy
     }
 
     init(browser: BrowserID) {
@@ -89,8 +95,14 @@ struct TabActivationDiagnostic: Encodable, Sendable {
                 CGRect(dictionaryRepresentation: $0)
             }
             let title = row[kCGWindowName as String] as? String
+            let tabTitle = target.tabTitle.map(BrowserWindowTarget.normalized) ?? ""
+            let offset = title.flatMap { title -> Int? in
+                guard !tabTitle.isEmpty, let range = title.range(of: tabTitle) else { return nil }
+                return title.distance(from: title.startIndex, to: range.lowerBound)
+            }
             return Window(
                 id: id.uint32Value, bounds: bounds.map(Self.coordinates), titleLength: title?.count,
+                tabTitleOffset: offset,
                 matchesBounds: bounds.map(target.matchesBounds) ?? false,
                 matchesTitle: title.map { target.matchesTitle($0, browserName: browserName) } ?? false,
                 onScreen: row[kCGWindowIsOnscreen as String] as? Bool ?? false

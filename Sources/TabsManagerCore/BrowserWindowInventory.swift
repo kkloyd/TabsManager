@@ -7,6 +7,8 @@ enum BrowserWindowInventory {
         let rows: [[String: Any]]
         let elements: [CGWindowID: AXUIElement]
         let status: AXError
+        /// The browser's main window. AppleScript makes the selected tab's window main.
+        var mainWindowID: CGWindowID? = nil
     }
 
     /// WindowServer exposes bounds across Spaces, but hides titles without
@@ -38,6 +40,11 @@ enum BrowserWindowInventory {
                 windows.append(value as! AXUIElement)
             }
         }
+        var mainWindowID: CGWindowID?
+        if attributes.count == 3, CFGetTypeID(attributes[2]) == AXUIElementGetTypeID() {
+            var id: CGWindowID = 0
+            if getID(attributes[2] as! AXUIElement, &id) == .success, id != 0 { mainWindowID = id }
+        }
         var elements: [CGWindowID: AXUIElement] = [:]
         var titles: [CGWindowID: String] = [:]
         for window in windows {
@@ -58,7 +65,7 @@ enum BrowserWindowInventory {
                 row[kCGWindowName as String] = title
             }
             return row
-        }, elements: elements, status: status)
+        }, elements: elements, status: status, mainWindowID: mainWindowID)
     }
 
     static func focusedWindowID(pid: pid_t) -> CGWindowID? {

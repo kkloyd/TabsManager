@@ -43,7 +43,16 @@ enum BrowserWindowActivator {
             let snapshot = BrowserWindowInventory.read(pid: app.processIdentifier)
             diagnostic.accessibilityReadStatus = snapshot.status.rawValue
             diagnostic.record(target: target, rows: snapshot.rows, browserName: browser.displayName)
-            matchedID = target.windowID(in: snapshot.rows, pid: app.processIdentifier, browserName: browser.displayName)
+            diagnostic.mainWindowID = snapshot.mainWindowID
+            if let byTitle = target.windowID(in: snapshot.rows, pid: app.processIdentifier, browserName: browser.displayName) {
+                matchedID = byTitle
+                diagnostic.matchedBy = "title"
+            } else if let main = target.mainWindowID(snapshot.mainWindowID, in: snapshot.rows) {
+                matchedID = main
+                diagnostic.matchedBy = "main-window"
+            } else {
+                matchedID = nil
+            }
             matchedElement = matchedID.flatMap { snapshot.elements[$0] }
             if matchedID != nil || ContinuousClock.now >= deadline { break }
             try await Task.sleep(for: .milliseconds(50))
