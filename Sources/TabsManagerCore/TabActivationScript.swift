@@ -57,10 +57,13 @@ struct TabActivationScript {
                             set index of targetWindow to 1
                             -- A tab Memory Saver discarded reloads now and changes its title.
                             -- Read the title once it has loaded (at most 3 seconds).
-                            repeat 30 times
-                                if not (loading of active tab of targetWindow) then exit repeat
-                                delay 0.1
-                            end repeat
+                            -- Browsers without the loading property skip the wait.
+                            try
+                                repeat 30 times
+                                    if not (loading of active tab of targetWindow) then exit repeat
+                                    delay 0.1
+                                end repeat
+                            end try
                             return my windowTarget(bounds of targetWindow, name of targetWindow, title of active tab of targetWindow)
                         end if
                     end repeat
