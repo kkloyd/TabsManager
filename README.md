@@ -1,12 +1,37 @@
 # TabsManager
 
-TabsManager is a local-first macOS tab manager. It reads tabs from running AppleScript-capable browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
+TabsManager is a local-first macOS tab manager. It reads tabs from running browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
 
 ## Supported browsers
 
-- Read tabs: Safari, Google Chrome, Chromium, Helium, Microsoft Edge, Brave, Vivaldi and Opera.
-- Restore saved URLs: all of the above plus Firefox. Reading Firefox tabs needs a planned browser bridge, because Firefox has no AppleScript tab dictionary.
-- YouTube: video, playlist and timestamp information already in the URL is saved. Reading a queue needs the planned bridge.
+- Through AppleScript: Safari, Google Chrome, Chromium, Helium, Microsoft Edge, Brave, Vivaldi and Opera.
+- Through the TabsManager Bridge extension: Firefox and Zen (see below). They support the same actions as the others.
+- YouTube: video, playlist and timestamp information already in the URL is saved.
+
+## Firefox and Zen
+
+Firefox and Zen have no AppleScript for tabs, so they connect through a small extension:
+
+```
+extension (tabs API) ⇄ native messaging ⇄ TabsManagerBridge helper ⇄ Unix socket ⇄ app
+```
+
+- The extension sends the whole tab list whenever a tab opens, closes, moves or changes, so their tabs update at once, even with the TabsManager window in the background.
+- Show, close and reopen go by the browser's tab ID, so a moved tab is still the right tab.
+- Show Tab selects the tab, focuses its window and brings the browser forward.
+- Restore opens the URLs in the browser's front window. Pages a browser does not let extensions open (`about:config`, `file:` and similar) are reported. Without the extension connected, Restore falls back to `open`.
+- If the browser is running and the extension is not connected, Open Tabs shows a warning. Settings → Firefox and Zen shows which are connected.
+
+**Setup.**
+
+1. Install the app with `Packaging/install.sh`. On launch it writes `com.tabsmanager.bridge.json` into `~/Library/Application Support/Mozilla/NativeMessagingHosts/` (read by both Firefox and Zen) and, in case a later Zen moves it, `~/Library/Application Support/zen/NativeMessagingHosts/`. It points at `TabsManager.app/Contents/Helpers/TabsManagerBridge`.
+2. Install the extension in each browser:
+   - **To try it:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` (Settings → **Show Extension Folder** reveals it). A temporary add-on is removed when the browser quits.
+   - **To keep it:** Firefox and Zen only keep extensions that Mozilla signed. Sign it once as *unlisted* (free, not published in the add-on store): create API credentials at <https://addons.mozilla.org/developers/addon/api/key/>, then run `AMO_JWT_ISSUER=… AMO_JWT_SECRET=… Packaging/sign-extension.sh`. Drag the `.xpi` from `BrowserExtension/dist` onto Firefox and Zen. Mozilla may review the extension first, which can take a while. Raise the version in `manifest.json` before signing a changed extension.
+
+`~/Library/Application Support/TabsManager/Logs/bridge.log` lists connections, disconnections and tab counts (no URLs or titles), and is started fresh at each launch.
+
+Checked with Firefox 152 and Zen 1.15 (temporary add-on): listing, live updates, show, close, open and error replies. Not yet checked: Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace), and Show Tab across Desktops.
 
 macOS asks for Automation permission the first time TabsManager reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
 

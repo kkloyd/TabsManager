@@ -20,7 +20,7 @@ struct TabsManagerApp: App {
         }
 
         Settings {
-            SettingsView(hotKey: services.hotKey)
+            SettingsView(hotKey: services.hotKey, model: services.model)
         }
 
         MenuBarExtra("TabsManager", systemImage: "rectangle.stack", isInserted: $showMenuBarIcon) {

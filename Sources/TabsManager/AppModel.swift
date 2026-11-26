@@ -63,6 +63,8 @@ final class AppModel {
     @ObservationIgnored private(set) var openDuplicateURLs: Set<String> = []
     @ObservationIgnored private(set) var archivedDuplicateURLs: Set<String> = []
     var runningBrowsers: [BrowserDescriptor] = []
+    /// Firefox and Zen browsers whose extension is connected (shown in Settings).
+    var bridgeConnected: Set<BrowserID> = []
     var scanWarnings: [String] = []
     var isRefreshing = false
     var isOpeningWithVelja = false

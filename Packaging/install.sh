@@ -18,10 +18,15 @@ if [[ -d "$OLD_APP" ]]; then
 fi
 
 sleep 1
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
 cp .build/release/TabsManager "$APP/Contents/MacOS/TabsManager"
+# Firefox and Zen start this helper through their native messaging manifest.
+cp .build/release/TabsManagerBridge "$APP/Contents/Helpers/TabsManagerBridge"
+rm -rf "$APP/Contents/Resources/FirefoxExtension"
+cp -R BrowserExtension/firefox "$APP/Contents/Resources/FirefoxExtension"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp Packaging/TESTING.md "$APP/Contents/Resources/TESTING.md"
 cp Packaging/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+codesign --force --sign "${SIGN_IDENTITY:--}" "$APP/Contents/Helpers/TabsManagerBridge"
 codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
 echo "Installed $(defaults read "$APP/Contents/Info" CFBundleShortVersionString) ($(defaults read "$APP/Contents/Info" CFBundleVersion))"

@@ -1,4 +1,5 @@
 import AppKit
+import TabsManagerCore
 
 /// Owns the objects that outlive any one window: the shared model, the global hotkey
 /// and the quick switcher.
@@ -24,6 +25,27 @@ final class AppServices {
 
     func start() {
         hotKey.start { [weak self] in self?.quickSwitcher.toggle() }
+        startExtensionBridge()
+    }
+
+    /// Firefox and Zen push their tabs whenever they change, so their part of the list
+    /// updates at once, even while the window is in the background.
+    private func startExtensionBridge() {
+        NativeHostInstaller.install()
+        let model = model
+        Task {
+            do {
+                try await ExtensionBridge.shared.start { browser in
+                    Task { @MainActor in
+                        model.bridgeConnected = await ExtensionBridge.shared.connectedBrowsers()
+                        while model.isRefreshing { try? await Task.sleep(for: .milliseconds(50)) }
+                        await model.refreshTabs(only: [browser])
+                    }
+                }
+            } catch {
+                model.scanWarnings.append(error.localizedDescription)
+            }
+        }
     }
 
     func showMainWindow() {

@@ -8,7 +8,8 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "TabsManager", targets: ["TabsManager"])
+        .executable(name: "TabsManager", targets: ["TabsManager"]),
+        .executable(name: "TabsManagerBridge", targets: ["TabsManagerBridge"])
     ],
     targets: [
         .target(name: "TabsManagerCore"),
@@ -16,6 +17,8 @@ let package = Package(
             name: "TabsManager",
             dependencies: ["TabsManagerCore"]
         ),
+        // The Firefox/Zen native messaging host, installed inside the app bundle.
+        .executableTarget(name: "TabsManagerBridge"),
         .testTarget(
             name: "TabsManagerCoreTests",
             dependencies: ["TabsManagerCore"]

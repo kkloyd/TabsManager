@@ -101,6 +101,14 @@ Known limitation: Firefox tab reading and ad-hoc YouTube queue capture require t
 
 Velja must be installed and launched at least once. Its picker is separate from TabsManager's bulk confirmation. A successful handoff only means Velja received the URLs, so TabsManager never removes archive records for this action.
 
+## Firefox and Zen checks (use disposable tabs)
+
+- Install the extension (README → Firefox and Zen). Settings → Firefox and Zen shows Connected; `Logs/bridge.log` shows the connection and tab count.
+- Open, close and move a tab in the browser: Open Tabs updates within a second, even with the TabsManager window in the background.
+- Show Tab selects the tab and brings its window forward. Try a Zen tab from another workspace.
+- Hibernate and Close Tabs close exactly the chosen tabs; Restore opens them in the front window; ⌘Z reopens them.
+- Disable the extension: Open Tabs warns that it is not connected; Restore still opens the URLs.
+
 ## Show Tab across Desktops
 
 - With Accessibility disabled for TabsManager, Show Tab must explain the required permission before changing the browser. **Open Settings** opens Accessibility; **Open Log** reveals the saved JSON diagnostic.

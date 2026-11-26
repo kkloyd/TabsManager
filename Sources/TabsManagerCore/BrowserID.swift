@@ -10,6 +10,7 @@ public enum BrowserID: String, CaseIterable, Codable, Identifiable, Sendable {
     case vivaldi
     case opera
     case firefox
+    case zen
 
     public var id: String { rawValue }
 
@@ -24,6 +25,7 @@ public enum BrowserID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .vivaldi: "Vivaldi"
         case .opera: "Opera"
         case .firefox: "Firefox"
+        case .zen: "Zen"
         }
     }
 
@@ -38,10 +40,17 @@ public enum BrowserID: String, CaseIterable, Codable, Identifiable, Sendable {
         case .vivaldi: "com.vivaldi.Vivaldi"
         case .opera: "com.operasoftware.Opera"
         case .firefox: "org.mozilla.firefox"
+        case .zen: "app.zen-browser.zen"
         }
     }
 
+    /// Gecko browsers have no AppleScript for tabs; they talk to the app through the
+    /// TabsManager extension instead (see `ExtensionBridge`).
+    public var usesExtensionBridge: Bool {
+        self == .firefox || self == .zen
+    }
+
     public var supportsAppleScriptTabReading: Bool {
-        self != .firefox
+        !usesExtensionBridge
     }
 }

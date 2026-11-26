@@ -28,6 +28,9 @@ for size in [16, 32, 128, 256, 512] {
     try png(pixels: size * 2).write(to: iconset.appending(path: "icon_\(size)x\(size)@2x.png"))
 }
 try png(pixels: 1024).write(to: URL(filePath: "Packaging/AppIcon-preview.png"))
+for size in [48, 96] {
+    try png(pixels: size).write(to: URL(filePath: "BrowserExtension/firefox/icon-\(size).png"))
+}
 
 let iconutil = Process()
 iconutil.executableURL = URL(filePath: "/usr/bin/iconutil")

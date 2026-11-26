@@ -1,5 +1,6 @@
 import ServiceManagement
 import SwiftUI
+import TabsManagerCore
 
 enum SettingsKey {
     static let showMenuBarIcon = "showMenuBarIcon"
@@ -9,6 +10,7 @@ enum SettingsKey {
 
 struct SettingsView: View {
     @Bindable var hotKey: GlobalHotKey
+    let model: AppModel
     @AppStorage(SettingsKey.showMenuBarIcon) private var showMenuBarIcon = true
     @AppStorage(SettingsKey.autoRefreshSeconds) private var autoRefreshSeconds =
         SettingsKey.defaultAutoRefreshSeconds
@@ -26,6 +28,22 @@ struct SettingsView: View {
                 Text("If nothing happens when you press it, another app is probably taking it. ⌃Space and ⌃⌥Space switch input sources in macOS; ⌥Space is used by some code editors.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Firefox and Zen") {
+                ForEach([BrowserID.firefox, .zen]) { browser in
+                    LabeledContent(browser.displayName) {
+                        Text(model.bridgeConnected.contains(browser) ? "Connected" : "Not connected")
+                            .foregroundStyle(model.bridgeConnected.contains(browser) ? .green : .secondary)
+                    }
+                }
+                Text("These browsers need the TabsManager Bridge extension. To try it: open about:debugging in the browser, choose This Firefox → Load Temporary Add-on…, and pick manifest.json from the extension folder. A temporary add-on is removed when the browser quits; a signed one stays (see the README).")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Show Extension Folder") {
+                    let manifest = NativeHostInstaller.extensionURL.appending(path: "manifest.json")
+                    NSWorkspace.shared.activateFileViewerSelecting([manifest])
+                }
             }
 
             Section("General") {

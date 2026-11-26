@@ -4,9 +4,16 @@ public actor BrowserAutomation {
     private nonisolated static let unitSeparator = Character(UnicodeScalar(31))
     private nonisolated static let recordSeparator = Character(UnicodeScalar(30))
 
-    public init() {}
+    private let bridge: ExtensionBridge
+
+    public init(bridge: ExtensionBridge = .shared) {
+        self.bridge = bridge
+    }
 
     public func activate(_ tab: OpenTab) async throws {
+        if tab.browser.usesExtensionBridge {
+            return try await bridge.activate(tab)
+        }
         var diagnostic = TabActivationDiagnostic(browser: tab.browser)
         do {
             let script = try TabActivationScript(tab: tab)
@@ -47,9 +54,21 @@ public actor BrowserAutomation {
     }
 
     public func readTabs(from descriptors: [BrowserDescriptor]) async -> ([OpenTab], [String]) {
-        let readable = descriptors.filter(\.browser.supportsAppleScriptTabReading)
+        let scripted = await readScriptedTabs(from: descriptors.filter(\.browser.supportsAppleScriptTabReading))
+        var tabs = scripted.0
+        var warnings = scripted.1
+        for descriptor in descriptors where descriptor.browser.usesExtensionBridge {
+            if let bridged = await bridge.tabs(for: descriptor.browser) {
+                tabs += bridged
+            } else {
+                warnings.append(ExtensionBridgeError.notConnected(descriptor.browser).localizedDescription)
+            }
+        }
+        return (tabs, warnings)
+    }
 
-        return await withTaskGroup(of: BrowserReadResult.self) { group in
+    private func readScriptedTabs(from readable: [BrowserDescriptor]) async -> ([OpenTab], [String]) {
+        await withTaskGroup(of: BrowserReadResult.self) { group in
             for (order, descriptor) in readable.enumerated() {
                 group.addTask {
                     guard !Task.isCancelled else {
@@ -83,10 +102,27 @@ public actor BrowserAutomation {
         }
     }
 
-    public func restore(_ tabs: [ArchivedTab]) -> [String] {
+    public func restore(_ tabs: [ArchivedTab]) async -> [String] {
         var warnings: [String] = []
+        var viaOpen: [ArchivedTab] = []
 
-        for tab in tabs {
+        // With the extension connected, Firefox and Zen open the URLs in their front window.
+        for (browser, group) in Dictionary(grouping: tabs, by: \.browser) {
+            guard browser.usesExtensionBridge, await bridge.connectedBrowsers().contains(browser) else {
+                viaOpen += group
+                continue
+            }
+            do {
+                try await bridge.open(group.map(\.url), in: browser)
+            } catch {
+                warnings.append(
+                    BrowserAutomationError.restoreFailed(browser: browser, message: error.localizedDescription)
+                        .localizedDescription
+                )
+            }
+        }
+
+        for tab in tabs where viaOpen.contains(tab) {
             let result = runProcess(
                 executableURL: URL(filePath: "/usr/bin/open"),
                 arguments: ["-b", tab.browser.bundleIdentifier, tab.url.absoluteString]
@@ -108,11 +144,20 @@ public actor BrowserAutomation {
     public func close(
         _ tabs: [OpenTab],
         closingEntireWindows entireWindows: Set<BrowserWindowReference> = []
-    ) -> [String] {
+    ) async -> [String] {
+        var warnings: [String] = []
+        // By tab ID: a window closes by itself when its last tab does.
+        for (browser, group) in Dictionary(grouping: tabs.filter(\.browser.usesExtensionBridge), by: \.browser) {
+            do {
+                try await bridge.close(group)
+            } catch {
+                warnings.append("Could not close tabs in \(browser.displayName): \(error.localizedDescription)")
+            }
+        }
+
         let grouped = Dictionary(grouping: tabs) {
             BrowserWindowReference(browser: $0.browser, windowIndex: $0.windowIndex)
         }
-        var warnings: [String] = []
 
         let orderedWindows = grouped.keys.sorted {
             ($0.browser.displayName, -$0.windowIndex)

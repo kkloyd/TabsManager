@@ -71,9 +71,7 @@ extension AppModel {
             .filter { running.contains($0.bundleIdentifier) }
             .map(BrowserDescriptor.init)
 
-        let readableBrowsers = runningBrowsers.filter {
-            $0.browser.supportsAppleScriptTabReading && browsers?.contains($0.browser) ?? true
-        }
+        let readableBrowsers = runningBrowsers.filter { browsers?.contains($0.browser) ?? true }
         let result = await automation.readTabs(from: readableBrowsers)
         guard !Task.isCancelled else { return }
         if !(preserveExistingIfEmpty && result.0.isEmpty && !existingTabs.isEmpty) {
@@ -86,11 +84,6 @@ extension AppModel {
             return
         }
         scanWarnings = result.1
-        if runningBrowsers.contains(where: { $0.browser == .firefox }) {
-            scanWarnings.append(
-                "Firefox is running, but reading its tabs requires the planned Firefox bridge."
-            )
-        }
         statusMessage = "Found \(openTabs.count) open tabs"
     }
 
