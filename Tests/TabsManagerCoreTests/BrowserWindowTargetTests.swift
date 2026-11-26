@@ -116,6 +116,21 @@ struct BrowserWindowTargetTests {
         #expect(!target.matchesTitle(title, browserName: "Google Chrome"))
     }
 
+    @Test(arguments: [("(302) Video - YouTube", "(305) Video - YouTube - Google Chrome - Work"),
+                      ("(3) Video - YouTube", "Video - YouTube - Google Chrome"),
+                      ("Video - YouTube", "(99+) Video - YouTube")])
+    func ignoresUnreadCountPrefix(_ saved: String, _ live: String) {
+        let target = BrowserWindowTarget(bounds: bounds, title: "Other", tabTitle: saved)
+        #expect(target.matchesTitle(live, browserName: "Google Chrome"))
+    }
+
+    @Test
+    func keepsParenthesesThatAreNotACount() {
+        let target = BrowserWindowTarget(bounds: bounds, title: "(draft) Notes")
+        #expect(!target.matchesTitle("Notes", browserName: "Google Chrome"))
+        #expect(!target.matchesTitle("(2) Video", browserName: "Google Chrome"))
+    }
+
     private func window(id: UInt32, pid: Int32 = 42, layer: Int = 0, onScreen: Bool = true) -> [String: Any] {
         [kCGWindowName as String: "Selected tab",
          kCGWindowNumber as String: NSNumber(value: id),

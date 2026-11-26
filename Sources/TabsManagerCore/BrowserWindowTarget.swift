@@ -53,8 +53,8 @@ struct BrowserWindowTarget: Sendable {
     }
 
     func matchesTitle(_ actual: String, browserName: String? = nil) -> Bool {
-        let actual = actual.trimmingCharacters(in: .whitespacesAndNewlines)
-        let titles = [title, tabTitle].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let actual = Self.normalized(actual)
+        let titles = [title, tabTitle].compactMap { $0.map(Self.normalized) }
         if titles.contains(actual) { return true }
         guard let browserName, !browserName.isEmpty else { return false }
         // Chromium's accessible label uses the live tab title, followed by
@@ -68,6 +68,15 @@ struct BrowserWindowTarget: Sendable {
             return suffix.isEmpty || (suffix.hasPrefix(" - ") && suffix.count > 3)
                 || (suffix.hasPrefix(" (") && suffix.hasSuffix(")"))
         }
+    }
+
+    /// Sites such as YouTube put an unread count in front of the title ("(302) Video - YouTube").
+    /// It changes while the tab loads, notably when Chrome reloads a tab Memory Saver discarded,
+    /// so it is ignored on both sides.
+    static func normalized(_ title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let match = trimmed.prefixMatch(of: /\(\d+\+?\)\s+/) else { return trimmed }
+        return String(trimmed[match.range.upperBound...])
     }
 
     func matchesBounds(_ actual: CGRect) -> Bool {
