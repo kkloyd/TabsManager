@@ -10,7 +10,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${AMO_JWT_ISSUER:?Set AMO_JWT_ISSUER (the JWT issuer from addons.mozilla.org)}"
 : "${AMO_JWT_SECRET:?Set AMO_JWT_SECRET (the JWT secret from addons.mozilla.org)}"
-npx --yes web-ext@10.8.0 sign \
+# A mise shim without a default Node version fails; then use the newest installed Node.
+npx_cmd=(npx)
+if ! npx --version >/dev/null 2>&1 && command -v mise >/dev/null; then
+  npx_cmd=(mise x "node@$(mise latest --installed node)" -- npx)
+fi
+"${npx_cmd[@]}" --yes web-ext@10.8.0 sign \
   --source-dir BrowserExtension/firefox \
   --artifacts-dir BrowserExtension/dist \
   --channel unlisted \

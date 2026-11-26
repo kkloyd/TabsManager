@@ -31,7 +31,7 @@ extension (tabs API) ⇄ native messaging ⇄ TabsManagerBridge helper ⇄ Unix 
 
 `~/Library/Application Support/TabsManager/Logs/bridge.log` lists connections, disconnections and tab counts (no URLs or titles), and is started fresh at each launch.
 
-Checked with Firefox 152 and Zen 1.15 (temporary add-on): listing, live updates, show, close, open and error replies. Not yet checked: Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace), and Show Tab across Desktops.
+Checked with Firefox 160 and Zen 1.24 (Gecko 160), as a temporary add-on: listing, live updates, show, close, open and error replies. Not yet checked: Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace), and Show Tab across Desktops.
 
 macOS asks for Automation permission the first time TabsManager reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
 
