@@ -1,6 +1,11 @@
 #!/bin/zsh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Sign with "TabsManager Dev" when Packaging/make-signing-cert.sh created it: then macOS
+# keeps Accessibility and Automation across rebuilds. Otherwise sign ad hoc.
+if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "TabsManager Dev" >/dev/null 2>&1; then
+  SIGN_IDENTITY="TabsManager Dev"
+fi
 swift build -c release
 APP=/Applications/TabsManager.app
 osascript -e 'quit app "TabsManager"' 2>/dev/null || true
@@ -32,4 +37,5 @@ codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
 # Make Finder and the Dock read the icon again instead of a cached one.
 touch "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
+echo "Signed with ${SIGN_IDENTITY:-ad hoc signature}"
 echo "Installed $(defaults read "$APP/Contents/Info" CFBundleShortVersionString) ($(defaults read "$APP/Contents/Info" CFBundleVersion))"

@@ -168,7 +168,13 @@ Build, sign and install into `/Applications`:
 Packaging/install.sh
 ```
 
-The script signs ad hoc unless `SIGN_IDENTITY` names a certificate. Manual checks are in [Packaging/TESTING.md](Packaging/TESTING.md).
+The script signs ad hoc unless `SIGN_IDENTITY` names a certificate. Ad hoc builds look like a new app to macOS after every rebuild, so Accessibility and Automation must be granted again. To avoid that, run once:
+
+```sh
+Packaging/make-signing-cert.sh
+```
+
+It creates a self-signed code signing certificate, "TabsManager Dev", in the login keychain (no password needed; it is only used on this Mac). `install.sh` then signs with it automatically. Grant Accessibility one last time after the first install signed with it. Manual checks are in [Packaging/TESTING.md](Packaging/TESTING.md).
 
 The app icon is drawn in `Packaging/AppIcon.svg`. After editing it, run `swift Packaging/make-icon.swift` to rebuild `AppIcon.icns` and the preview PNG.
 
@@ -178,4 +184,4 @@ Show Tab requires TabsManager to be enabled in System Settings → Privacy & Sec
 
 Every Show Tab attempt replaces `~/Library/Application Support/TabsManager/Logs/show-tab.json` with a local diagnostic report: permissions, window bounds, title lengths, matching results, activation return codes and Desktop/focus verification. URLs, title text and AppleScript output are excluded. Errors include an **Open Log** button; missing Accessibility permission also offers **Open Settings**.
 
-Ad hoc builds change signing identity on every rebuild. If Accessibility is enabled but the diagnostic says it is denied, quit TabsManager, remove its old Accessibility entry, add `/Applications/TabsManager.app`, enable it and reopen. Sign distributed updates with the same certificate to keep their designated requirement.
+Ad hoc builds change signing identity on every rebuild (see `make-signing-cert.sh` above). If Accessibility is enabled but the diagnostic says it is denied, quit TabsManager, remove its old Accessibility entry, add `/Applications/TabsManager.app`, enable it and reopen. Sign distributed updates with the same certificate to keep their designated requirement.
