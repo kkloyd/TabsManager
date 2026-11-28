@@ -69,9 +69,8 @@ extension AppModel {
         let running = runningBundleIDs()
         runningBrowsers = BrowserID.allCases
             .filter { !running.isDisjoint(with: $0.bundleIdentifiers) }
-            .map(BrowserDescriptor.init)
 
-        let readableBrowsers = runningBrowsers.filter { browsers?.contains($0.browser) ?? true }
+        let readableBrowsers = runningBrowsers.filter { browsers?.contains($0) ?? true }
         let result = await automation.readTabs(from: readableBrowsers)
         guard !Task.isCancelled else { return }
         if !(preserveExistingIfEmpty && result.0.isEmpty && !existingTabs.isEmpty) {

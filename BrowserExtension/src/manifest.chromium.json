@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "TabsManager Bridge",
+  "version": "1.0.0",
+  "description": "Lets the TabsManager Mac app list, show, close and reopen tabs in this browser. Nothing leaves your Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwm+8UQ6jcmVTUCZrkmG3TDmhWnxGsn89JQkep5zBAsb99csLFdrcOzxy+9saXcfDcmXtB1XfLRv18KFYmCYLlcOB1uYiWkHgMIZOBIHB0IISdy79fSOdjkdEbtA5VxV7zM8mj7ql+qpgVSkUXdBAqfpT+ld5hLRSGBV9GDVMgpX06xCzCd+VE38un4sxCCM1Ry2Yd/L1c2NDbX+6USF6HYuQh9XhRUpOnuJbXOjJNgfNpek9zLzOGTn+Q42rIDpQ/X0Ew2KjBGnCacn1UTPbr2s5rxFxbO6X7YV/2HbDlILEPsDW64JEwT+12pNO2DeM0c8UVdfI/XoOXOcohxzjFQIDAQAB",
+  "permissions": ["tabs", "nativeMessaging", "alarms"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "48": "icon-48.png", "96": "icon-96.png" }
+}

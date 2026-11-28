@@ -25,7 +25,7 @@
 16. Leave the bulk confirmation open during refresh: its URL count and confirmed batch must not change. A toolbar action with one selected tab still requires confirmation; a row action never does.
 17. Include a browser-internal URL such as `chrome://newtab` in a batch. An explanatory error should appear and no part of the batch should be opened. Copying such URLs should still work.
 18. In **Open Tabs**, click a row's **Show Tab** button or right-click and choose **Show Tab**. The existing tab and its browser window should come forward without opening a duplicate. A single click only selects the row; Return or double-click shows the tab. The selection checkbox, Copy URL, and Velja buttons must still perform only their own action.
-19. Reorder browser windows and tabs before clicking a row. Chromium-based browsers should locate the tab by its browser ID, including after moving it to another window. Minimized target windows should be restored. Close a target tab or quit its browser before clicking: an error should appear, not a replacement tab.
+19. Reorder browser windows and tabs before clicking a row. Extension browsers should locate the tab by its browser ID, including after moving it to another window. Minimized target windows should be restored. Close a target tab or quit its browser before clicking: an error should appear, not a replacement tab.
 20. In Safari, use a unique URL within a window: reordering tabs should still show the correct tab. Identical URLs in the same Safari window must report ambiguity instead of guessing; moved, navigated, or closed tabs require a refresh.
 21. In both app sections, confirm the search field is centered in the main toolbar after the window title. Press **Command-F** and confirm the visible search field receives keyboard focus; type and clear a query.
 22. Confirm the top **Hibernate** button uses a red prominent style. Every open-window header must show a red **Hibernate Window** action after **Save Window**. Cancel its confirmation and verify nothing closes. In a disposable window, confirm it reports the full window tab count even while search hides some tabs, then saves all tabs and closes that window.
@@ -93,21 +93,22 @@
 
 - Scroll both lists repeatedly, including while Open Tabs refreshes. Unchanged browser snapshots should preserve selection and scroll position.
 - Search by title, URL, browser, and accented text; clear search and verify all records return. Search with no matches should keep the list container and show the empty-result overlay.
-- Reorder Chromium-family tabs/windows, then refresh. Tab selections should follow stable browser IDs. Safari only preserves identity for unique URLs within the same stable window; ambiguous duplicates are not guessed.
+- Reorder tabs/windows in an extension browser, then refresh. Tab selections should follow stable browser IDs. Safari only preserves identity for unique URLs within the same stable window; ambiguous duplicates are not guessed.
 - Window selection respects the search filter. Save Window and Hibernate Window still use the full window, including hidden matches.
 - Run `swift test` for large stdout/stderr, timeout/cancellation, identity preservation, unchanged-snapshot caching, and archive-save rollback regressions. These tests do not modify live browser tabs or the real archive.
 
-Known limitation: Firefox tab reading and ad-hoc YouTube queue capture require the planned browser bridge. YouTube playlist and timestamp data already present in a URL are saved now.
+Known limitation: ad-hoc YouTube queue capture is not supported. YouTube playlist and timestamp data already present in a URL are saved.
 
 Velja must be installed and launched at least once. Its picker is separate from TabsManager's bulk confirmation. A successful handoff only means Velja received the URLs, so TabsManager never removes archive records for this action.
 
-## Firefox and Zen checks (use disposable tabs)
+## Browser extension checks (use disposable tabs; once in Firefox or Zen and once in a Chromium browser)
 
-- Install the extension (README → Firefox and Zen). Settings → Firefox and Zen shows Connected; `Logs/bridge.log` shows the connection and tab count.
+- Install the extension from Settings → Browser Extension (README → Browser extension). The browser then shows Connected; `Logs/bridge.log` shows the connection and tab count.
 - Open, close and move a tab in the browser: Open Tabs updates within a second, even with the TabsManager window in the background.
 - Show Tab selects the tab and brings its window forward. Try a Zen tab from another workspace.
 - Hibernate and Close Tabs close exactly the chosen tabs; Restore opens them in the front window; ⌘Z reopens them.
-- Disable the extension: Open Tabs warns that it is not connected; Restore still opens the URLs.
+- Disable the extension: Open Tabs warns that it is not connected; Restore reports that it is not connected and opens nothing.
+- Quit the browser, then Restore a record of it: TabsManager asks, launches the browser in the background and opens the tab once the extension connects. With the extension removed, Restore reports after about 20 seconds that it is not installed.
 
 ## Show Tab across Desktops
 
@@ -116,11 +117,11 @@ Velja must be installed and launched at least once. Its picker is separate from 
 
 - Put TabsManager on Desktop 1 and a browser window with several tabs on Desktop 2. Show an inactive tab and confirm Desktop 2 becomes active, the correct window is focused, and no duplicate tab opens.
 - Keep another window of the same browser on Desktop 1. Repeat with equal-sized windows and different active titles. WindowServer order must not determine which window is chosen.
-- Repeat with a minimized window, with a window on a second display, and with Safari or another supported Chromium browser.
+- Repeat with a minimized window and with a window on a second display.
 - Identical titles and bounds must produce an ambiguity error rather than focus the wrong window.
 
 - After any failure, use **Open Log**. The report must identify the failing stage and contain window IDs/bounds, permission state, and matching/activation results, without URLs or title text. A successful attempt replaces the previous failure report.
 
-- Repeat Show Tab with a renamed Chrome window and with multiple browser profiles. Browser/profile suffixes in Accessibility labels must not cause matching failures. Two matching labels with equal bounds must still report ambiguity.
+- Two Safari windows with the same title and equal bounds must report ambiguity rather than focus the wrong one.
 
 - After Show Tab, inspect `~/Library/Application Support/TabsManager/Logs/show-tab.json`. `timingsMilliseconds` records permission checks, tab selection, native window lookup, activation, and Desktop verification, plus the total. Retry counts distinguish a slow browser response from repeated window lookup or a Desktop transition. Failure and cancellation attempts also retain timings. No tab URLs or title text are recorded.

@@ -62,13 +62,15 @@ final class AppModel {
     @ObservationIgnored private(set) var archivedSearchIndex: [ArchivedTab.ID: TabSearchIndexEntry] = [:]
     @ObservationIgnored private(set) var openDuplicateURLs: Set<String> = []
     @ObservationIgnored private(set) var archivedDuplicateURLs: Set<String> = []
-    var runningBrowsers: [BrowserDescriptor] = []
-    /// Firefox and Zen browsers whose extension is connected (shown in Settings).
+    var runningBrowsers: [BrowserID] = []
+    /// Browsers whose extension is connected (shown in Settings).
     var bridgeConnected: Set<BrowserID> = []
     var scanWarnings: [String] = []
     var isRefreshing = false
     var isOpeningWithVelja = false
     var isShowingTab = false
+    /// A restore is under way; launching a browser can take up to 20 seconds.
+    var isRestoring = false
     var statusMessage = "Ready"
     /// False until the archive was read. Saving before that would overwrite it.
     @ObservationIgnored private(set) var isArchiveLoaded = false

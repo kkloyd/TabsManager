@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Sign with "TabsManager Dev" when Packaging/make-signing-cert.sh created it: then macOS
-# keeps Accessibility and Automation across rebuilds. Otherwise sign ad hoc.
+# keeps Accessibility and Automation (Safari) across rebuilds. Otherwise sign ad hoc.
 if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "TabsManager Dev" >/dev/null 2>&1; then
   SIGN_IDENTITY="TabsManager Dev"
 fi
@@ -25,10 +25,26 @@ fi
 sleep 1
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
 cp .build/release/TabsManager "$APP/Contents/MacOS/TabsManager"
-# Firefox and Zen start this helper through their native messaging manifest.
+# Every browser but Safari starts this helper through its native messaging manifest.
 cp .build/release/TabsManagerBridge "$APP/Contents/Helpers/TabsManagerBridge"
-rm -rf "$APP/Contents/Resources/FirefoxExtension"
-cp -R BrowserExtension/firefox "$APP/Contents/Resources/FirefoxExtension"
+# The extension: unpacked for Chromium browsers (the app copies it to Application Support
+# for Load unpacked), and the newest Mozilla-signed .xpi for Firefox and Zen, if any.
+Packaging/build-extensions.sh
+rm -rf "$APP/Contents/Resources/FirefoxExtension" "$APP/Contents/Resources/Extensions"
+mkdir -p "$APP/Contents/Resources/Extensions"
+cp -R .build/extensions/chromium "$APP/Contents/Resources/Extensions/Chromium"
+XPI=$(ls -t BrowserExtension/dist/*.xpi 2>/dev/null | head -1 || true)
+if [[ -n "$XPI" ]]; then
+  cp "$XPI" "$APP/Contents/Resources/Extensions/TabsManagerBridge.xpi"
+  for source in BrowserExtension/src/background.js BrowserExtension/src/manifest.firefox.json; do
+    if [[ "$source" -nt "$XPI" ]]; then
+      echo "Warning: $source is newer than $XPI. Raise the version and run Packaging/sign-extension.sh."
+      break
+    fi
+  done
+else
+  echo "No signed .xpi in BrowserExtension/dist: Firefox and Zen cannot install the extension from Settings"
+fi
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp Packaging/TESTING.md "$APP/Contents/Resources/TESTING.md"
 cp Packaging/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"

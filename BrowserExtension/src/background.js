@@ -3,32 +3,42 @@
 // The browser starts the app's helper (native messaging host "com.tabsmanager.bridge"),
 // which relays messages to the app. This script sends the full list of tabs whenever it
 // changes, and carries out the app's commands: activate, close and open.
+//
+// One script for both families: Firefox and Zen run it as a persistent background page
+// (`browser`), Chromium browsers as a Manifest V3 service worker (`chrome`).
 
+const api = globalThis.browser ?? globalThis.chrome;
+const isGecko = typeof globalThis.browser !== "undefined";
 const HOST = "com.tabsmanager.bridge";
 const PUSH_DELAY_MS = 150;
-const MAX_RETRY_MS = 60000;
+const MAX_RETRY_MS = 10000; // keep the app's Restore wait (12 s) above this
 
 let port = null;
 let retryMs = 1000;
+let retryTimer = null;
 let pushTimer = null;
 
 function connect() {
-  port = browser.runtime.connectNative(HOST);
+  if (port) return;
+  clearTimeout(retryTimer);
+  port = api.runtime.connectNative(HOST);
   port.onMessage.addListener((message) => {
     retryMs = 1000; // the app answered, so the helper works
     handle(message);
   });
-  port.onDisconnect.addListener(() => {
-    // The helper is not installed, or it exited. Try again later, slower each time.
+  port.onDisconnect.addListener((closed) => {
+    // The helper is not installed, or the app quit. Try again later, slower each time.
+    // Reading the error marks it handled (Chromium logs unchecked ones as extension errors).
+    void (closed?.error ?? api.runtime.lastError);
     port = null;
-    setTimeout(connect, retryMs);
+    retryTimer = setTimeout(connect, retryMs);
     retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
   });
   schedulePush(0);
 }
 
 async function snapshot() {
-  const windows = await browser.windows.getAll({ populate: true, windowTypes: ["normal"] });
+  const windows = await api.windows.getAll({ populate: true, windowTypes: ["normal"] });
   return windows.map((window) => ({
     id: window.id,
     focused: window.focused,
@@ -36,7 +46,7 @@ async function snapshot() {
       id: tab.id,
       index: tab.index,
       title: tab.title || "",
-      url: tab.url || "",
+      url: tab.url || tab.pendingUrl || "",
       active: tab.active,
       hidden: Boolean(tab.hidden),
     })),
@@ -62,7 +72,7 @@ async function openURLs(urls) {
   const failures = [];
   let window = null;
   try {
-    window = await browser.windows.getLastFocused({ windowTypes: ["normal"] });
+    window = await api.windows.getLastFocused({ windowTypes: ["normal"] });
   } catch {
     window = null;
   }
@@ -70,15 +80,15 @@ async function openURLs(urls) {
     const active = index === urls.length - 1;
     try {
       if (window) {
-        await browser.tabs.create({ url, windowId: window.id, active });
+        await api.tabs.create({ url, windowId: window.id, active });
       } else {
-        window = await browser.windows.create({ url });
+        window = await api.windows.create({ url });
       }
     } catch (error) {
       failures.push(`${url}: ${error.message || error}`);
     }
   }
-  if (window) await browser.windows.update(window.id, { focused: true });
+  if (window) await api.windows.update(window.id, { focused: true });
   return failures;
 }
 
@@ -89,13 +99,13 @@ async function handle(message) {
         await push();
         return;
       case "activate": {
-        const tab = await browser.tabs.update(message.tabId, { active: true });
-        await browser.windows.update(tab.windowId, { focused: true });
+        const tab = await api.tabs.update(message.tabId, { active: true });
+        await api.windows.update(tab.windowId, { focused: true });
         reply(message.id, true);
         return;
       }
       case "close":
-        await browser.tabs.remove(message.tabIds);
+        await api.tabs.remove(message.tabIds);
         reply(message.id, true);
         return;
       case "open": {
@@ -112,14 +122,28 @@ async function handle(message) {
 }
 
 const onChange = () => schedulePush();
-browser.tabs.onCreated.addListener(onChange);
-browser.tabs.onRemoved.addListener(onChange);
-browser.tabs.onActivated.addListener(onChange);
-browser.tabs.onMoved.addListener(onChange);
-browser.tabs.onAttached.addListener(onChange);
-browser.tabs.onDetached.addListener(onChange);
-browser.tabs.onUpdated.addListener(onChange, { properties: ["url", "title", "hidden"] });
-browser.windows.onCreated.addListener(onChange);
-browser.windows.onRemoved.addListener(onChange);
+api.tabs.onCreated.addListener(onChange);
+api.tabs.onRemoved.addListener(onChange);
+api.tabs.onActivated.addListener(onChange);
+api.tabs.onMoved.addListener(onChange);
+api.tabs.onAttached.addListener(onChange);
+api.tabs.onDetached.addListener(onChange);
+if (isGecko) {
+  api.tabs.onUpdated.addListener(onChange, { properties: ["url", "title", "hidden"] });
+} else {
+  // Chromium has no update filter; skip loading-progress events.
+  api.tabs.onUpdated.addListener((_tabId, change) => {
+    if (change.url !== undefined || change.title !== undefined) onChange();
+  });
+}
+api.windows.onCreated.addListener(onChange);
+api.windows.onRemoved.addListener(onChange);
+
+// A Manifest V3 service worker is stopped when idle. An open native port keeps it running,
+// but while the app is not running there is no port: wake up every 30 s to reconnect.
+if (api.alarms) {
+  api.alarms.create("reconnect", { periodInMinutes: 0.5 });
+  api.alarms.onAlarm.addListener(() => connect());
+}
 
 connect();

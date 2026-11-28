@@ -5,3 +5,6 @@
 
 # Signed Firefox/Zen extension builds
 BrowserExtension/dist/
+
+# web-ext upload state
+.amo-upload-uuid

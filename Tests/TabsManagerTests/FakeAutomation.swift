@@ -13,8 +13,8 @@ actor FakeAutomation: BrowserAutomating {
 
     func activate(_ tab: OpenTab) async throws {}
 
-    func readTabs(from descriptors: [BrowserDescriptor]) async -> ([OpenTab], [String]) {
-        let wanted = Set(descriptors.map(\.browser))
+    func readTabs(from browsers: [BrowserID]) async -> ([OpenTab], [String]) {
+        let wanted = Set(browsers)
         reads.append(wanted)
         return (scan.filter { wanted.contains($0.browser) }, [])
     }

@@ -162,13 +162,27 @@ extension AppModel {
     }
 
     private func performRestore(_ tabs: [ArchivedTab], ids: Set<ArchivedTab.ID>) async {
-        let warnings = await automation.restore(tabs)
+        guard let warnings = await openInBrowsers(tabs) else { return }
         selectedArchivedTabIDs.subtract(ids)
-        statusMessage = "Opened \(tabs.count) archived tabs"
-
-        if !warnings.isEmpty {
+        if warnings.isEmpty {
+            statusMessage = "Opened \(tabs.count) archived tabs"
+        } else {
+            statusMessage = "Some archived tabs could not be opened"
             alert = AppAlert(title: "Some tabs could not be restored", message: warnings.joined(separator: "\n"))
         }
+    }
+
+    /// One restore at a time: a second click while a browser launches would open the tabs
+    /// twice or fail as "not connected". Nil when another restore is still running.
+    private func openInBrowsers(_ tabs: [ArchivedTab]) async -> [String]? {
+        guard !isRestoring else { return nil }
+        isRestoring = true
+        defer { isRestoring = false }
+        let launching = browsersToLaunch(tabs)
+        statusMessage = launching.isEmpty
+            ? "Opening \(countLabel(tabs.count, "Tab"))…"
+            : "Launching \(launching.map(\.displayName).joined(separator: ", "))…"
+        return await automation.restore(tabs)
     }
 
     func openAndRemove(ids: Set<ArchivedTab.ID>) async {
@@ -180,10 +194,9 @@ extension AppModel {
     }
 
     private func openAndRemove(_ tabs: [ArchivedTab]) async {
-        guard !tabs.isEmpty else { return }
-
-        let warnings = await automation.restore(tabs)
+        guard !tabs.isEmpty, let warnings = await openInBrowsers(tabs) else { return }
         guard warnings.isEmpty else {
+            statusMessage = "Archive records were kept"
             alert = AppAlert(
                 title: "Archive records were kept",
                 message: "Some tabs could not be opened, so none of the selected records were removed.\n\n\(warnings.joined(separator: "\n"))"

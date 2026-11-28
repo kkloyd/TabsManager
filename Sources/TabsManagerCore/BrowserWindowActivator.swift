@@ -5,8 +5,8 @@ import Darwin
 /// App activation alone does not select a specific window's Space. Keep the
 /// WindowServer compatibility code here, shared by every supported browser.
 enum BrowserWindowActivator {
-    /// No window matched the title read when the tab was selected. The page may have
-    /// changed its title since, so the caller can read it again and retry once.
+    /// No window matched the title read when the tab was selected (the page may have
+    /// changed its title since). The tab is selected; the caller activates Safari instead.
     struct Unresolved: LocalizedError {
         let error: BrowserAutomationError
         var errorDescription: String? { error.localizedDescription }
@@ -42,9 +42,9 @@ enum BrowserWindowActivator {
             diagnostic.windowLookupAttempts += 1
             let snapshot = BrowserWindowInventory.read(pid: app.processIdentifier)
             diagnostic.accessibilityReadStatus = snapshot.status.rawValue
-            diagnostic.record(target: target, rows: snapshot.rows, browserName: browser.displayName)
+            diagnostic.record(target: target, rows: snapshot.rows)
             diagnostic.mainWindowID = snapshot.mainWindowID
-            if let byTitle = target.windowID(in: snapshot.rows, pid: app.processIdentifier, browserName: browser.displayName) {
+            if let byTitle = target.windowID(in: snapshot.rows, pid: app.processIdentifier) {
                 matchedID = byTitle
                 diagnostic.matchedBy = "title"
             } else if let main = target.mainWindowID(snapshot.mainWindowID, in: snapshot.rows) {

@@ -32,7 +32,7 @@ enum BridgeFrame {
     }
 }
 
-/// Listens on a Unix socket for the extension helpers (one per running Firefox or Zen)
+/// Listens on a Unix socket for the extension helpers (one per running browser with the extension)
 /// and turns each byte stream into whole messages. Events arrive in order in `events`.
 final class BridgeServer: @unchecked Sendable {
     enum Event: Sendable {
@@ -101,7 +101,7 @@ final class BridgeServer: @unchecked Sendable {
     }
 }
 
-/// One helper, that is one running Firefox or Zen.
+/// One helper, that is one running browser.
 final class BridgeConnection: @unchecked Sendable {
     let id: Int
     private let fd: Int32

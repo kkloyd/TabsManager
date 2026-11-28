@@ -29,7 +29,7 @@ for size in [16, 32, 128, 256, 512] {
 }
 try png(pixels: 1024).write(to: URL(filePath: "Packaging/AppIcon-preview.png"))
 for size in [48, 96] {
-    try png(pixels: size).write(to: URL(filePath: "BrowserExtension/firefox/icon-\(size).png"))
+    try png(pixels: size).write(to: URL(filePath: "BrowserExtension/src/icon-\(size).png"))
 }
 
 let iconutil = Process()

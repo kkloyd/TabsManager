@@ -1,4 +1,4 @@
-// The native messaging host for the TabsManager extension in Firefox and Zen.
+// The native messaging host for the TabsManager extension (every browser but Safari).
 //
 // The browser starts this program and talks to it over stdin/stdout. Each message is a
 // 4-byte little-endian length followed by that many bytes of UTF-8 JSON. The app listens

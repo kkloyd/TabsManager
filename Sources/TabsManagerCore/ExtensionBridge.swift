@@ -3,6 +3,8 @@ import Foundation
 
 public enum ExtensionBridgeError: LocalizedError, Sendable {
     case notConnected(BrowserID)
+    /// The browser was launched, but its extension never connected.
+    case notInstalled(BrowserID)
     case failed(BrowserID, String)
     case timedOut(BrowserID)
     case disconnected(BrowserID)
@@ -12,7 +14,9 @@ public enum ExtensionBridgeError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .notConnected(let browser):
-            "\(browser.displayName) is running, but the TabsManager extension is not connected. See Settings → Firefox and Zen."
+            "\(browser.displayName) is running, but the TabsManager extension is not connected. See Settings → Browser Extension."
+        case .notInstalled(let browser):
+            "The TabsManager extension did not connect in \(browser.displayName). Install it in Settings → Browser Extension."
         case let .failed(browser, message):
             "\(browser.displayName): \(message)"
         case .timedOut(let browser):
@@ -22,19 +26,21 @@ public enum ExtensionBridgeError: LocalizedError, Sendable {
         case .missingTabID(let browser):
             "This \(browser.displayName) tab has no ID. Refresh and try again."
         case .server(let message):
-            "The Firefox and Zen bridge could not start: \(message)"
+            "The browser extension bridge could not start: \(message)"
         }
     }
 }
 
-/// Talks to the TabsManager extension in Firefox and Zen, which have no AppleScript for
-/// tabs. Each running browser starts the helper in the app bundle, which connects to
-/// this socket. The extension sends the whole tab list whenever it changes, so reading
+/// Talks to the TabsManager extension in every browser but Safari. Each running browser
+/// starts the helper in the app bundle, which connects to this socket. The extension sends the whole tab list whenever it changes, so reading
 /// tabs needs no round trip; commands (show, close, open) wait for the extension's reply.
 public actor ExtensionBridge {
     public static let shared = ExtensionBridge()
     public static let hostName = "com.tabsmanager.bridge"
-    public static let extensionID = "bridge@tabsmanager.app"
+    /// The Firefox and Zen extension's ID (manifest.firefox.json).
+    public static let geckoExtensionID = "bridge@tabsmanager.app"
+    /// The Chromium extension's ID, fixed by the "key" in manifest.chromium.json.
+    public static let chromiumExtensionID = "fadaekadhdnpeogiaaflecpdcckflben"
     /// The helper (Sources/TabsManagerBridge) connects to this path.
     public static var defaultSocketURL: URL {
         .applicationSupportDirectory.appending(path: "TabsManager/bridge.sock")
@@ -89,6 +95,16 @@ public actor ExtensionBridge {
 
     public func connectedBrowsers() -> Set<BrowserID> {
         Set(browsers.values)
+    }
+
+    /// Waits until the browser's extension connects. False on timeout.
+    public func waitForConnection(_ browser: BrowserID, timeout: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while connectionID(for: browser) == nil {
+            guard ContinuousClock.now < deadline, !Task.isCancelled else { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return true
     }
 
     /// The browser's tabs, or nil when its extension is not connected.
@@ -174,14 +190,18 @@ public actor ExtensionBridge {
         }
     }
 
-    /// Which browser started the helper, from the path of its executable.
+    /// Which browser started the helper, from the path of its executable. The process may
+    /// sit in a helper app inside the browser's bundle, so every enclosing app is checked.
     static func browser(forExecutable path: String) -> BrowserID? {
         var url = URL(filePath: path)
-        while url.pathExtension != "app" && url.pathComponents.count > 1 {
+        while url.pathComponents.count > 1 {
+            if url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier,
+               let browser = BrowserID.matching(bundleIdentifier: id), browser.usesExtensionBridge {
+                return browser
+            }
             url.deleteLastPathComponent()
         }
-        guard url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier else { return nil }
-        return BrowserID.matching(bundleIdentifier: id).flatMap { $0.usesExtensionBridge ? $0 : nil }
+        return nil
     }
 
     // MARK: - Internals

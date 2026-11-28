@@ -50,7 +50,11 @@ private final class FakeHelper {
 
 /// An app bundle with Firefox's bundle ID, so the bridge recognises the "browser".
 private func fakeBrowserExecutable(in directory: URL, bundleID: String = "org.mozilla.firefox") throws -> String {
-    let app = directory.appending(path: "Fake.app/Contents")
+    try makeFakeApp(at: directory.appending(path: "Fake.app"), bundleID: bundleID)
+}
+
+private func makeFakeApp(at bundle: URL, bundleID: String) throws -> String {
+    let app = bundle.appending(path: "Contents")
     try FileManager.default.createDirectory(at: app.appending(path: "MacOS"), withIntermediateDirectories: true)
     let plist: [String: Any] = ["CFBundleIdentifier": bundleID, "CFBundleExecutable": "fake"]
     try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
@@ -96,9 +100,23 @@ struct ExtensionBridgeTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let firefox = try fakeBrowserExecutable(in: directory.appending(path: "f"))
         let chrome = try fakeBrowserExecutable(in: directory.appending(path: "c"), bundleID: "com.google.Chrome")
+        let safari = try fakeBrowserExecutable(in: directory.appending(path: "s"), bundleID: "com.apple.Safari")
         #expect(ExtensionBridge.browser(forExecutable: firefox) == .firefox)
-        #expect(ExtensionBridge.browser(forExecutable: chrome) == nil)
+        #expect(ExtensionBridge.browser(forExecutable: chrome) == .chrome)
+        #expect(ExtensionBridge.browser(forExecutable: safari) == nil)
         #expect(ExtensionBridge.browser(forExecutable: "/usr/bin/true") == nil)
+    }
+
+    @Test
+    func aHelperAppInsideTheBrowserIsMatchedToTheBrowser() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let browser = directory.appending(path: "Helium.app")
+        _ = try makeFakeApp(at: browser, bundleID: "net.imput.helium")
+        let helper = try makeFakeApp(
+            at: browser.appending(path: "Contents/Frameworks/Helium Helper.app"), bundleID: "net.imput.helium.helper"
+        )
+        #expect(ExtensionBridge.browser(forExecutable: helper) == .helium)
     }
 
     @Test

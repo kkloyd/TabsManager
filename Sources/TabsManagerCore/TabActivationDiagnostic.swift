@@ -85,7 +85,7 @@ struct TabActivationDiagnostic: Encodable, Sendable {
         return Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1_000_000_000_000_000
     }
 
-    mutating func record(target: BrowserWindowTarget, rows: [[String: Any]], browserName: String? = nil) {
+    mutating func record(target: BrowserWindowTarget, rows: [[String: Any]]) {
         targetBounds = Self.coordinates(target.bounds)
         targetTitleLength = target.title.count
         targetTabTitleLength = target.tabTitle?.count
@@ -104,7 +104,7 @@ struct TabActivationDiagnostic: Encodable, Sendable {
                 id: id.uint32Value, bounds: bounds.map(Self.coordinates), titleLength: title?.count,
                 tabTitleOffset: offset,
                 matchesBounds: bounds.map(target.matchesBounds) ?? false,
-                matchesTitle: title.map { target.matchesTitle($0, browserName: browserName) } ?? false,
+                matchesTitle: title.map(target.matchesTitle) ?? false,
                 onScreen: row[kCGWindowIsOnscreen as String] as? Bool ?? false
             )
         }

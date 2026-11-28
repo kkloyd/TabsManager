@@ -9,7 +9,7 @@ struct BrowserWindowTargetTests {
 
     @Test
     func parsesBoundsOnSecondaryDisplay() throws {
-        let parsed = try BrowserWindowTarget.parse("-900\n30\n-100\n630\nSelected tab\n", browser: .chrome)
+        let parsed = try BrowserWindowTarget.parse("-900\n30\n-100\n630\nSelected tab\n", browser: .safari)
         #expect(parsed.bounds == bounds)
         #expect(parsed.title == "Selected tab")
     }
@@ -17,7 +17,7 @@ struct BrowserWindowTargetTests {
     @Test(arguments: ["", "1\n2\n3", "1\n2\n3\n4", "nan\n2\n3\n4", "1\n2\ninf\n4", "3\n2\n1\n4"])
     func rejectsMalformedBounds(_ text: String) {
         #expect(throws: BrowserAutomationError.self) {
-            try BrowserWindowTarget.parse(text, browser: .chrome)
+            try BrowserWindowTarget.parse(text, browser: .safari)
         }
     }
 
@@ -37,36 +37,12 @@ struct BrowserWindowTargetTests {
     }
 
     @Test
-    func resolvesTitlesWhenPublicWindowListOmitsThem() {
-        var front = window(id: 7)
-        var selected = window(id: 8, onScreen: false)
-        front.removeValue(forKey: kCGWindowName as String)
-        selected.removeValue(forKey: kCGWindowName as String)
-        #expect(target.windowID(in: [front, selected], pid: 42, readTitle: {
-            $0 == 8 ? "Selected tab" : "Other tab"
-        }) == 8)
-        #expect(target.windowID(in: [selected], pid: 42) == 8)
-    }
-
-    @Test
     func refusesAmbiguousOrMissingWindows() {
         #expect(target.windowID(in: [window(id: 7), window(id: 8)], pid: 42) == nil)
         #expect(target.windowID(in: [], pid: 42) == nil)
         var changed = window(id: 7)
         changed[kCGWindowName as String] = "Changed title"
         #expect(target.windowID(in: [changed], pid: 42) == nil)
-    }
-
-    @Test
-    func emptyPublicTitlesStillAllowAccessibilityTitleLookup() {
-        var first = window(id: 7)
-        var selected = window(id: 8, onScreen: false)
-        first[kCGWindowName as String] = ""
-        selected[kCGWindowName as String] = ""
-        #expect(target.windowID(in: [first, selected], pid: 42, readTitle: {
-            $0 == 8 ? "Selected tab" : "Other tab"
-        }) == 8)
-        #expect(target.windowID(in: [first, selected], pid: 42) == nil)
     }
 
     @Test
@@ -78,57 +54,30 @@ struct BrowserWindowTargetTests {
     @Test
     func parsesRenamedWindowAndLiveTabTitleSeparately() throws {
         let parsed = try BrowserWindowTarget.parse(
-            "-900\n30\n-100\n630\nResearch window\u{1e}Selected tab", browser: .chrome
+            "-900\n30\n-100\n630\nResearch window\u{1e}Selected tab", browser: .safari
         )
         #expect(parsed.title == "Research window")
         #expect(parsed.tabTitle == "Selected tab")
     }
 
-    @Test(arguments: ["Google Chrome", "Chromium", "Helium"])
-    func resolvesBrowserAndProfileLabels(_ browserName: String) {
-        var other = window(id: 7)
-        other[kCGWindowName as String] = "Other tab - \(browserName) - Personal"
-        var selected = window(id: 8, onScreen: false)
-        selected[kCGWindowName as String] = "Selected tab - \(browserName) - Work"
-        let renamed = BrowserWindowTarget(bounds: bounds, title: "Research", tabTitle: "Selected tab")
-        #expect(renamed.windowID(in: [other, selected], pid: 42, browserName: browserName) == 8)
-    }
-
-    @Test(arguments: ["Selected tab - Google Chrome", "Selected tab - Google Chrome (Incognito)",
-                      "Selected tab - Google Chrome (Guest)"])
-    func matchesAccessibilityLabelsWithNoNamedProfile(_ title: String) {
-        #expect(target.matchesTitle(title, browserName: "Google Chrome"))
-    }
-
-    @Test
-    func refusesAmbiguousProfileLabelsIncludingRawAndDecoratedTitles() {
-        var second = window(id: 8)
-        second[kCGWindowName as String] = "Selected tab - Google Chrome - Work"
-        #expect(target.windowID(in: [window(id: 7), second], pid: 42, browserName: "Google Chrome") == nil)
-        var first = window(id: 7)
-        first[kCGWindowName as String] = "Selected tab - Google Chrome - Personal"
-        #expect(target.windowID(in: [first, second], pid: 42, browserName: "Google Chrome") == nil)
-    }
-
-    @Test(arguments: ["Selected tab sequel - Google Chrome - Work", "Other Selected tab - Google Chrome",
-                      "Selected tab - Google ChromeClone", "Selected tab - Firefox - Work"])
-    func refusesSubstringAndBrowserNamePrefixMatches(_ title: String) {
-        #expect(!target.matchesTitle(title, browserName: "Google Chrome"))
-    }
-
-    @Test(arguments: [("(302) Video - YouTube", "(305) Video - YouTube - Google Chrome - Work"),
-                      ("(3) Video - YouTube", "Video - YouTube - Google Chrome"),
+    @Test(arguments: [("(302) Video - YouTube", "(305) Video - YouTube"),
+                      ("(3) Video - YouTube", "Video - YouTube"),
                       ("Video - YouTube", "(99+) Video - YouTube")])
     func ignoresUnreadCountPrefix(_ saved: String, _ live: String) {
         let target = BrowserWindowTarget(bounds: bounds, title: "Other", tabTitle: saved)
-        #expect(target.matchesTitle(live, browserName: "Google Chrome"))
+        #expect(target.matchesTitle(live))
+    }
+
+    @Test(arguments: ["Selected tab sequel", "Other Selected tab", "Selected tab - Safari"])
+    func refusesSubstringMatches(_ title: String) {
+        #expect(!target.matchesTitle(title))
     }
 
     @Test
     func keepsParenthesesThatAreNotACount() {
         let target = BrowserWindowTarget(bounds: bounds, title: "(draft) Notes")
-        #expect(!target.matchesTitle("Notes", browserName: "Google Chrome"))
-        #expect(!target.matchesTitle("(2) Video", browserName: "Google Chrome"))
+        #expect(!target.matchesTitle("Notes"))
+        #expect(!target.matchesTitle("(2) Video"))
     }
 
     @Test

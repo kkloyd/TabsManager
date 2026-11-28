@@ -4,7 +4,7 @@
 #
 # Needs API credentials from https://addons.mozilla.org/developers/addon/api/key/
 #   AMO_JWT_ISSUER=user:… AMO_JWT_SECRET=… Packaging/sign-extension.sh
-# The signed .xpi lands in BrowserExtension/dist. Raise "version" in manifest.json first
+# The signed .xpi lands in BrowserExtension/dist. Raise "version" in BrowserExtension/src/manifest.firefox.json first
 # when the extension changed: AMO refuses to sign the same version twice.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,8 +15,9 @@ npx_cmd=(npx)
 if ! npx --version >/dev/null 2>&1 && command -v mise >/dev/null; then
   npx_cmd=(mise x "node@$(mise latest --installed node)" -- npx)
 fi
+Packaging/build-extensions.sh
 "${npx_cmd[@]}" --yes web-ext@10.8.0 sign \
-  --source-dir BrowserExtension/firefox \
+  --source-dir .build/extensions/firefox \
   --artifacts-dir BrowserExtension/dist \
   --channel unlisted \
   --api-key "$AMO_JWT_ISSUER" \

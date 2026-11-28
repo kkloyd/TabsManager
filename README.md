@@ -4,36 +4,41 @@ TabsManager is a local-first macOS tab manager. It reads tabs from running brows
 
 ## Supported browsers
 
-- Through AppleScript: Safari, Google Chrome, Chromium, Helium, Microsoft Edge, Brave, Vivaldi and Opera.
-- Through the TabsManager Bridge extension: Firefox and Zen (see below). They support the same actions as the others.
+- Safari: through AppleScript.
+- Google Chrome, Chromium (including ungoogled-chromium), Helium, Microsoft Edge, Brave, Vivaldi, Opera, Firefox and Zen: through the TabsManager Bridge extension (see below).
 - YouTube: video, playlist and timestamp information already in the URL is saved.
 
-## Firefox and Zen
+## Browser extension
 
-Firefox and Zen have no AppleScript for tabs, so they connect through a small extension:
+Every browser but Safari connects through a small extension:
 
 ```
 extension (tabs API) ⇄ native messaging ⇄ TabsManagerBridge helper ⇄ Unix socket ⇄ app
 ```
 
-- The extension sends the whole tab list whenever a tab opens, closes, moves or changes, so their tabs update at once, even with the TabsManager window in the background.
+- The extension sends the whole tab list whenever a tab opens, closes, moves or changes, so tabs update at once, even with the TabsManager window in the background.
 - Show, close and reopen go by the browser's tab ID, so a moved tab is still the right tab.
 - Show Tab selects the tab, focuses its window and brings the browser forward.
-- Restore opens the URLs in the browser's front window. Pages a browser does not let extensions open (`about:config`, `file:` and similar) are reported. Without the extension connected, Restore falls back to `open`.
-- If the browser is running and the extension is not connected, Open Tabs shows a warning. Settings → Firefox and Zen shows which are connected.
+- Restore opens the URLs in the browser's front window. Pages a browser does not let extensions open (`about:config`, `chrome://`, `file:` and similar) are reported. If the browser is not running, TabsManager asks, launches it in the background and waits up to 20 seconds for the extension; if it never connects, Restore reports that the extension is not installed. A running browser whose extension is not connected yet gets 12 seconds to reconnect. There is no fallback that opens URLs without the extension.
+- If the browser is running and the extension is not connected, Open Tabs shows a warning. **Settings → Browser Extension** shows each installed browser as Connected, Running (extension not connected) or Not running.
+
+One script (`BrowserExtension/src/background.js`) serves both families. `Packaging/build-extensions.sh` assembles `.build/extensions/firefox` (Manifest V2, ID `bridge@tabsmanager.app`) and `.build/extensions/chromium` (Manifest V3; the `key` in `manifest.chromium.json` fixes its ID to `fadaekadhdnpeogiaaflecpdcckflben`, which the native messaging manifest allows).
 
 **Setup.**
 
-1. Install the app with `Packaging/install.sh`. On launch it writes `com.tabsmanager.bridge.json` into `~/Library/Application Support/Mozilla/NativeMessagingHosts/` (read by both Firefox and Zen) and, in case a later Zen moves it, `~/Library/Application Support/zen/NativeMessagingHosts/`. It points at `TabsManager.app/Contents/Helpers/TabsManagerBridge`.
-2. Install the extension in each browser:
-   - **To try it:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose `manifest.json` (Settings → **Show Extension Folder** reveals it). A temporary add-on is removed when the browser quits.
-   - **To keep it:** Firefox and Zen only keep extensions that Mozilla signed. Sign it once as *unlisted* (free, not published in the add-on store): create API credentials at <https://addons.mozilla.org/developers/addon/api/key/>, then run `AMO_JWT_ISSUER=… AMO_JWT_SECRET=… Packaging/sign-extension.sh`. Drag the `.xpi` from `BrowserExtension/dist` onto Firefox and Zen. Mozilla may review the extension first, which can take a while. Raise the version in `manifest.json` before signing a changed extension.
+1. Install the app with `Packaging/install.sh`. On launch it writes `com.tabsmanager.bridge.json` into each browser's `NativeMessagingHosts` folder under `~/Library/Application Support` (Mozilla and zen always; a Chromium browser's folder only once that browser has run) and copies the Chromium extension to `~/Library/Application Support/TabsManager/Browser Extension`.
+2. In **Settings → Browser Extension**, click **Install Extension…** next to each browser:
+   - **Firefox, Zen:** the signed `.xpi` opens in the browser; confirm **Add**. Firefox and Zen only keep extensions that Mozilla signed. Sign once as *unlisted* (free, not published in the add-on store): create API credentials at <https://addons.mozilla.org/developers/addon/api/key/>, then run `AMO_JWT_ISSUER=… AMO_JWT_SECRET=… Packaging/sign-extension.sh`, and run `install.sh` again to bundle the newest `.xpi` from `BrowserExtension/dist`. Raise the version in `manifest.firefox.json` before signing a changed extension.
+   - **Chromium browsers:** the folder path is copied and the browser's Extensions page opens. Turn on **Developer mode**, click **Load unpacked**, press ⌘⇧G, paste the path, press Return and click **Select**. The browser reloads the folder when it starts, so later app updates reach the extension. Some browsers show a reminder about developer-mode extensions.
+   - A browser that was not running when the app launched gets its native messaging manifest on the next launch of TabsManager after the browser first ran.
 
 `~/Library/Application Support/TabsManager/Logs/bridge.log` lists connections, disconnections and tab counts (no URLs or titles), and is started fresh at each launch.
 
-Checked with Firefox 160 and Zen 1.24 (Gecko 160), as a temporary add-on: listing, live updates, show, close, open and error replies. Show Tab across Desktops was checked in Firefox. Not yet checked: Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace).
+Checked with Firefox 160 and Zen 1.24 (Gecko 160): listing, live updates, show, close, open and error replies. Show Tab across Desktops was checked in Firefox. Not yet checked: the Chromium build in each Chromium browser, and Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace).
 
-macOS asks for Automation permission the first time TabsManager reads a browser. Denying it leaves the browser untouched and shows a warning in the app.
+Records saved from Chromium browsers before build 45 were matched by AppleScript tab IDs, which may differ from the extension's: if saving such a tab again adds a second record (`is:dup` finds them).
+
+macOS asks for Automation permission the first time TabsManager reads Safari. Denying it leaves Safari untouched and shows a warning in the app.
 
 ## Open Tabs and Saved
 
@@ -56,7 +61,7 @@ Saving a tab again updates its existing record. A record matches when the browse
 
 **Show Tab** (row button, right-click, Return or double-click) selects the tab in its browser and brings its window forward, switching to its Desktop. It opens no duplicate and changes no record.
 
-Chromium-based browsers use stable tab IDs, so reordering tabs or windows and moving a tab between windows are supported. Safari exposes only a window ID and tab positions: TabsManager matches a unique URL within the original window and reports an error if the URL is ambiguous or gone. Refresh after moving a Safari tab to another window.
+Extension browsers use stable tab IDs, so reordering tabs or windows and moving a tab between windows are supported. Safari exposes only a window ID and tab positions: TabsManager matches a unique URL within the original window and reports an error if the URL is ambiguous or gone. Refresh after moving a Safari tab to another window.
 
 ### Duplicates and websites
 

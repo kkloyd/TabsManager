@@ -28,7 +28,7 @@ final class AppServices {
         startExtensionBridge()
     }
 
-    /// Firefox and Zen push their tabs whenever they change, so their part of the list
+    /// Extension browsers push their tabs whenever they change, so their part of the list
     /// updates at once, even while the window is in the background.
     private func startExtensionBridge() {
         NativeHostInstaller.install()

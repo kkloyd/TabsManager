@@ -566,7 +566,7 @@ If `register` returns false, show "Shortcut is in use by another app" in Setting
 
 All phases are done; 0.4.0 is build 32. Where the result differs from this plan:
 
-- **Firefox and Zen** (build 35) go through the TabsManager Bridge extension, a native messaging helper in the app bundle and a Unix socket (`ExtensionBridge`); see the README.
+- **Firefox and Zen** (build 35) go through the TabsManager Bridge extension, a native messaging helper in the app bundle and a Unix socket (`ExtensionBridge`); see the README. Since build 45 the Chromium browsers use the same extension (loaded unpacked) and AppleScript is used for Safari only.
 - **Renamed** from TabShelf to TabsManager in build 33 (bundle ID `com.codex.tabshelf` → `com.tabsmanager.app`). This plan was rewritten with the new names, so older text such as the baseline above now shows them too. On first launch `LegacyMigration` moves `Application Support/TabShelf` and copies the old settings.
 
 - **Undo (Phase 6)** reverts by diff (the records an action added or removed), not by restoring a copy of the whole archive. A whole-archive restore would erase saves made after the action.
@@ -586,7 +586,7 @@ All phases are done; 0.4.0 is build 32. Where the result differs from this plan:
 
 ## Out of scope (possible later work)
 
-- Firefox tab reading (needs a browser bridge), and YouTube queue capture.
+- YouTube queue capture.
 - Tags or notes on shelf records; export of the shelf to Markdown.
 - A custom shortcut recorder (presets are enough for now).
 - Reopening restored tabs into their original window and position.

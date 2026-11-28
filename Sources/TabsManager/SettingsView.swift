@@ -30,21 +30,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Firefox and Zen") {
-                ForEach([BrowserID.firefox, .zen]) { browser in
-                    LabeledContent(browser.displayName) {
-                        Text(model.bridgeConnected.contains(browser) ? "Connected" : "Not connected")
-                            .foregroundStyle(model.bridgeConnected.contains(browser) ? .green : .secondary)
-                    }
-                }
-                Text("These browsers need the TabsManager Bridge extension. To try it: open about:debugging in the browser, choose This Firefox → Load Temporary Add-on…, and pick manifest.json from the extension folder. A temporary add-on is removed when the browser quits; a signed one stays (see the README).")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Button("Show Extension Folder") {
-                    let manifest = NativeHostInstaller.extensionURL.appending(path: "manifest.json")
-                    NSWorkspace.shared.activateFileViewerSelecting([manifest])
-                }
-            }
+            BrowserExtensionSection(model: model)
 
             Section("General") {
                 Toggle("Show menu bar icon", isOn: $showMenuBarIcon)
