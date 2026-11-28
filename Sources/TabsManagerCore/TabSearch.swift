@@ -27,11 +27,16 @@ extension ArchivedTab: SearchableTab {
 /// A parsed search string.
 ///
 /// - Plain words must all match (AND). `"quoted phrase"` is one word. A leading `-` excludes.
+/// - A standalone `|` separates alternatives: `claude | codex agent` matches tabs with "claude"
+///   or with both "codex" and "agent". Filters and exclusions apply to every alternative.
 /// - Filters: `b:`/`browser:`, `d:`/`site:`, `w:`/`window:`, `is:active`, `is:dup`, `is:yt`.
 /// - Repeating the same filter key matches either value (`w:1 w:2`); different keys must all pass.
 /// - Any other `key:value` token (e.g. `https://…`) is treated as plain text.
 public struct TabSearchQuery: Equatable, Sendable {
-    public private(set) var includes: [String] = []
+    /// Word groups; a tab must contain every word of at least one group.
+    public private(set) var includeGroups: [[String]] = [[]]
+    /// All words of all groups (for ranking).
+    public var includes: [String] { includeGroups.flatMap { $0 } }
     public private(set) var excludes: [String] = []
     public private(set) var browsers: [String] = []
     public private(set) var sites: [String] = []
@@ -47,8 +52,13 @@ public struct TabSearchQuery: Equatable, Sendable {
 
     public init(_ raw: String = "") {
         for token in Self.tokenize(raw) {
+            if token.text == "|" && !token.startsQuoted {
+                if includeGroups.last?.isEmpty == false { includeGroups.append([]) }
+                continue
+            }
             parse(token)
         }
+        if includeGroups.count > 1, includeGroups.last?.isEmpty == true { includeGroups.removeLast() }
     }
 
     private struct Token {
@@ -104,7 +114,7 @@ public struct TabSearchQuery: Equatable, Sendable {
         if isExcluded {
             excludes.append(folded)
         } else {
-            includes.append(folded)
+            includeGroups[includeGroups.count - 1].append(folded)
         }
     }
 
@@ -190,10 +200,9 @@ public enum TabSearch {
         for token in query.excludes where matchesAnyField(entry, token) {
             return false
         }
-        for token in query.includes where !matchesAnyField(entry, token) {
-            return false
+        return query.includeGroups.contains { group in
+            group.allSatisfy { matchesAnyField(entry, $0) }
         }
-        return true
     }
 
     public static func score(_ entry: TabSearchIndexEntry, query: TabSearchQuery) -> Int {

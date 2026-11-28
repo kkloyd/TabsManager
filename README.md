@@ -120,6 +120,7 @@ Each screen keeps its own query. Words match separately and in any order (`githu
 | --- | --- |
 | `"quoted phrase"` | Exact phrase |
 | `-word` | Exclude results containing the word |
+| `a b \| c` | Alternatives: tabs matching `a b`, or `c`. Filters and exclusions apply to all |
 | `b:chrome` or `browser:` | Browser, prefix match |
 | `d:github.com` or `site:` | Website |
 | `w:2` or `window:` | Window number |

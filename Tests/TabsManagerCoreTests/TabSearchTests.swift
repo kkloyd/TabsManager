@@ -23,6 +23,25 @@ struct TabSearchTests {
     private let pulls = "https://github.com/acme/app/pulls"
 
     @Test
+    func pipeSeparatesAlternatives() {
+        let claude = tab("Claude Code tips", "https://youtube.com/watch?v=aaa")
+        let agent = tab("Codex agent", "https://youtube.com/watch?v=bbb")
+        let codexOnly = tab("Codex news", "https://youtube.com/watch?v=ccc")
+        let firefox = tab("Claude", "https://claude.ai", browser: .firefox)
+        let query = "claude | codex agent"
+        #expect(matches(query, claude))
+        #expect(matches(query, agent))
+        #expect(!matches(query, codexOnly))
+        #expect(matches("b:firefox claude | nothing", firefox))
+        #expect(!matches("b:firefox claude | codex", claude))
+        #expect(!matches("claude | codex -tips", claude))
+        #expect(matches("\"a | b\" | claude", claude))
+        #expect(!matches("\"a | b\"", claude))
+        #expect(matches("| claude |", claude))
+        #expect(TabSearchQuery("| claude |").includeGroups == [["claude"]])
+    }
+
+    @Test
     func allWordsMustMatchInAnyOrderAcrossFields() {
         let t = tab("Pull requests · acme/app", pulls)
         #expect(matches("github pull", t))
