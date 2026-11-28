@@ -46,8 +46,7 @@ public actor BrowserAutomation {
                     // pinpointing it failed. Bring the browser forward rather than show an error.
                     // macOS switches to that window's Desktop when the app activates.
                     diagnostic.beginStage("activate-browser")
-                    guard let app = NSRunningApplication.runningApplications(
-                        withBundleIdentifier: tab.browser.bundleIdentifier).first else {
+                    guard let app = tab.browser.runningApplications.first else {
                         throw BrowserAutomationError.activationFailed(
                             browser: tab.browser, message: "The browser is no longer running. Refresh Open Tabs.")
                     }
@@ -148,7 +147,7 @@ public actor BrowserAutomation {
         for tab in tabs where viaOpen.contains(tab) {
             let result = runProcess(
                 executableURL: URL(filePath: "/usr/bin/open"),
-                arguments: ["-b", tab.browser.bundleIdentifier, tab.url.absoluteString]
+                arguments: ["-b", tab.browser.installedBundleIdentifier, tab.url.absoluteString]
             )
 
             if result.status != 0 {

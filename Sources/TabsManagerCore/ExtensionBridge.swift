@@ -107,7 +107,7 @@ public actor ExtensionBridge {
         let tabID = try Self.numericID(tab)
         try await request(tab.browser, Command(type: "activate", tabId: tabID))
         // The extension focused the window; bring the browser itself to the front too.
-        if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: tab.browser.bundleIdentifier) {
+        if let appURL = tab.browser.applicationURL {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             _ = try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
@@ -181,7 +181,7 @@ public actor ExtensionBridge {
             url.deleteLastPathComponent()
         }
         guard url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier else { return nil }
-        return BrowserID.allCases.first { $0.usesExtensionBridge && $0.bundleIdentifier == id }
+        return BrowserID.matching(bundleIdentifier: id).flatMap { $0.usesExtensionBridge ? $0 : nil }
     }
 
     // MARK: - Internals

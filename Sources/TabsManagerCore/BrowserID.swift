@@ -29,7 +29,23 @@ public enum BrowserID: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    public var bundleIdentifier: String {
+    /// The standard bundle identifier. Use `bundleIdentifiers` to recognize a browser:
+    /// some builds ship under another one.
+    public var bundleIdentifier: String { bundleIdentifiers[0] }
+
+    /// Every bundle identifier this browser is known under, the standard one first.
+    public var bundleIdentifiers: [String] {
+        switch self {
+        case .chromium: ["org.chromium.Chromium", "io.ungoogled-software.ungoogled-chromium"]
+        default: [primaryBundleIdentifier]
+        }
+    }
+
+    public static func matching(bundleIdentifier: String) -> BrowserID? {
+        allCases.first { $0.bundleIdentifiers.contains(bundleIdentifier) }
+    }
+
+    private var primaryBundleIdentifier: String {
         switch self {
         case .safari: "com.apple.Safari"
         case .chrome: "com.google.Chrome"

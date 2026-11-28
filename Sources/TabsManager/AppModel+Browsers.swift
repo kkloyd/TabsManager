@@ -68,7 +68,7 @@ extension AppModel {
 
         let running = runningBundleIDs()
         runningBrowsers = BrowserID.allCases
-            .filter { running.contains($0.bundleIdentifier) }
+            .filter { !running.isDisjoint(with: $0.bundleIdentifiers) }
             .map(BrowserDescriptor.init)
 
         let readableBrowsers = runningBrowsers.filter { browsers?.contains($0.browser) ?? true }

@@ -21,7 +21,7 @@ enum BrowserWindowActivator {
             .activationFailed(browser: browser, message: message)
         }
 
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: browser.bundleIdentifier)
+        let apps = browser.runningApplications
         guard apps.count == 1, let app = apps.first else {
             throw failure("Could not identify the running browser. Refresh Open Tabs and try again.")
         }
