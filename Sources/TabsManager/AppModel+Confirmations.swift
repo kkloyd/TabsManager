@@ -57,6 +57,11 @@ extension AppModel {
         pendingConfirmation = .openAndRemoveWindow(group)
     }
 
+    func requestDeleteWindow(_ group: ArchivedWindowGroup) {
+        guard !group.tabs.isEmpty else { return }
+        pendingConfirmation = .deleteWindow(group)
+    }
+
     /// Batch to Velja always asks first (a single-row action never does).
     func requestOpenWithVelja(urls: [URL]) {
         guard !urls.isEmpty, !isOpeningWithVelja else { return }
@@ -79,6 +84,7 @@ extension AppModel {
         case .deleteRecords(let ids): await deleteArchiveRecords(ids: ids)
         case .openAndRemove(let ids): await openAndRemove(ids: ids)
         case .openAndRemoveWindow(let group): await openAndRemoveWindow(group)
+        case .deleteWindow(let group): await deleteArchiveRecords(ids: Set(group.tabs.map(\.id)))
         case .openWithVelja(let urls): await openWithVelja(urls)
         case .undoReopen(_, _, let operation): await operation(self)
         }

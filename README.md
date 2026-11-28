@@ -46,7 +46,7 @@ macOS asks for Automation permission the first time TabsManager reads a browser.
 
 Before closing anything, TabsManager reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
 
-**Saved** lists saved records by original window. **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
+**Saved** lists saved records by original window. A window header offers **Open & Remove Window** and **Delete Window** (deletes that window's shown records after asking). **Restore** reopens them in their original browser and keeps the records; **Open & Remove** reopens them and deletes the records; **Delete Records** only deletes.
 
 ### How records are matched
 

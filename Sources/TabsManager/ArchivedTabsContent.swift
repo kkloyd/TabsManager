@@ -25,7 +25,8 @@ struct ArchivedTabsContent: View {
                         ArchivedWindowHeader(
                             group: group,
                             selectWindow: { model.selectArchivedWindow(group) },
-                            openAndRemoveWindow: { model.requestOpenAndRemoveWindow(group) }
+                            openAndRemoveWindow: { model.requestOpenAndRemoveWindow(group) },
+                            deleteWindow: { model.requestDeleteWindow(group) }
                         )
                     }
                 }

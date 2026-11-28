@@ -4,6 +4,7 @@ struct ArchivedWindowHeader: View {
     let group: ArchivedWindowGroup
     let selectWindow: () -> Void
     let openAndRemoveWindow: () -> Void
+    let deleteWindow: () -> Void
 
     var body: some View {
         HStack(spacing: Design.standardSpacing) {
@@ -22,6 +23,7 @@ struct ArchivedWindowHeader: View {
                 action: openAndRemoveWindow
             )
             .help("Open & Remove Window")
+            FilledActionButton(title: "Delete Window", systemImage: "trash.fill", color: .red, action: deleteWindow)
         }
         .textCase(nil)
     }

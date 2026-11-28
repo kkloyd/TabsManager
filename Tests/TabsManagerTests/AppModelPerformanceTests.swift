@@ -243,6 +243,21 @@ struct AppModelPerformanceTests {
     }
 
     @Test
+    func deleteWindowDeletesOnlyTheShownRecordsOfThatWindow() async throws {
+        let (model, repository, records, directory) = try await archiveFixture()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        model.archivedSearchText = "-b"
+        let group = try #require(model.archivedWindowGroups.first)
+        model.requestDeleteWindow(group)
+        let pending = try #require(model.pendingConfirmation)
+        #expect(pending.confirmLabel == "Delete 1 Records")
+        await model.confirm(pending)
+
+        #expect(model.archivedTabs.map(\.id) == [records[1].id])
+        #expect(try await repository.load().map(\.id) == [records[1].id])
+    }
+
+    @Test
     func deleteRegistersUndoThatRestoresRecords() async throws {
         let (model, repository, records, directory) = try await archiveFixture()
         defer { try? FileManager.default.removeItem(at: directory) }
