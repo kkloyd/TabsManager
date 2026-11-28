@@ -12,6 +12,7 @@ enum PendingConfirmation: Identifiable {
     case hibernate(ids: Set<OpenTab.ID>)
     case closeTabs(ids: Set<OpenTab.ID>)
     case hibernateWindow(ids: Set<OpenTab.ID>)
+    case closeWindow(ids: Set<OpenTab.ID>)
     case deleteRecords(ids: Set<ArchivedTab.ID>)
     case openAndRemove(ids: Set<ArchivedTab.ID>)
     case openAndRemoveWindow(ArchivedWindowGroup)
@@ -24,6 +25,7 @@ enum PendingConfirmation: Identifiable {
         case .hibernate: "hibernate"
         case .closeTabs: "closeTabs"
         case .hibernateWindow: "hibernateWindow"
+        case .closeWindow: "closeWindow"
         case .deleteRecords: "deleteRecords"
         case .openAndRemove: "openAndRemove"
         case .openAndRemoveWindow(let group): "openAndRemoveWindow-\(group.id)"
@@ -37,6 +39,7 @@ enum PendingConfirmation: Identifiable {
         case .hibernate: "Hibernate selected tabs?"
         case .closeTabs: "Close selected tabs in the browser?"
         case .hibernateWindow: "Hibernate this window?"
+        case .closeWindow: "Close this window in the browser?"
         case .deleteRecords: "Delete selected archive records?"
         case .openAndRemove: "Open and remove selected records?"
         case .openAndRemoveWindow: "Open and remove this window?"
@@ -50,6 +53,7 @@ enum PendingConfirmation: Identifiable {
         case .hibernate(let ids): "Save and Close \(ids.count) Tabs"
         case .closeTabs(let ids): "Close \(ids.count) Tabs"
         case .hibernateWindow(let ids): "Save and Close Window (\(ids.count) Tabs)"
+        case .closeWindow(let ids): "Close Window (\(ids.count) Tabs)"
         case .deleteRecords: "Delete Records"
         case .openAndRemove(let ids): "Open & Remove \(ids.count) Records"
         case .openAndRemoveWindow(let group): "Open & Remove \(group.tabs.count) Records"
@@ -66,6 +70,8 @@ enum PendingConfirmation: Identifiable {
             "The selected tabs are closed in the browser without saving them."
         case .hibernateWindow(let ids):
             "TabsManager saves all \(ids.count) tabs in this browser window, including tabs hidden by search, then closes the window."
+        case .closeWindow(let ids):
+            "All \(ids.count) tabs in this browser window, including tabs hidden by search, are closed without saving them."
         case .deleteRecords:
             "This only removes saved records. It never closes browser tabs."
         case .openAndRemove:

@@ -42,7 +42,7 @@ macOS asks for Automation permission the first time TabsManager reads a browser.
 - **Save Snapshot** saves the selected tabs and leaves them open.
 - **Hibernate** saves them, then closes them to free browser memory. Hibernating every tab in a window closes the window.
 - **Close Tabs** closes them without saving.
-- A window header offers **Save Window** and **Hibernate Window**. Hibernate Window always covers every tab in that window, including tabs hidden by search.
+- A window header offers **Save Window**, **Hibernate Window** and **Close Window** (closes without saving). Hibernate Window and Close Window always cover every tab in that window, including tabs hidden by search, and ask first.
 
 Before closing anything, TabsManager reads the tabs of the affected browsers again. If any tab to be closed has moved or gone since the list was shown, nothing is saved or closed and an alert explains why.
 

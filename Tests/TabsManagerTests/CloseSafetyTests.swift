@@ -77,6 +77,22 @@ struct CloseSafetyTests {
     }
 
     @Test
+    func closeWindowClosesOnlyThatWindowWithoutSaving() async throws {
+        let (model, fake, directory) = makeModel()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tabs = [tab("a", window: 1, position: 1), tab("x", window: 2, position: 1), tab("y", window: 2, position: 2)]
+        model.applyOpenSnapshot(tabs)
+        await fake.setScan(tabs)
+        model.requestCloseWindow(BrowserWindowKey(browser: .chromium, windowIndex: 2))
+        let pending = try #require(model.pendingConfirmation)
+        #expect(pending.confirmLabel == "Close Window (2 Tabs)")
+        await model.confirm(pending)
+
+        #expect(Set(await fake.closed.map(\.title)) == ["x", "y"])
+        #expect(model.archivedTabs.isEmpty)
+    }
+
+    @Test
     func undoOfCloseReopensTheClosedURLs() async throws {
         let (model, fake, directory) = makeModel()
         defer { try? FileManager.default.removeItem(at: directory) }
