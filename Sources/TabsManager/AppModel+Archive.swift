@@ -138,10 +138,30 @@ extension AppModel {
         await restore(ids: selectedArchivedTabIDs)
     }
 
+    /// Browsers among these records' that are not running, so opening would launch them.
+    func browsersToLaunch(_ tabs: [ArchivedTab]) -> [BrowserID] {
+        let running = runningBundleIDs()
+        return Set(tabs.map(\.browser))
+            .filter { running.isDisjoint(with: $0.bundleIdentifiers) }
+            .sorted { $0.displayName < $1.displayName }
+    }
+
+    /// Opens the records; asks first when that would launch a browser.
     func restore(ids: Set<ArchivedTab.ID>) async {
         let tabs = archivedTabs.filter { ids.contains($0.id) }
         guard !tabs.isEmpty else { return }
+        let launching = browsersToLaunch(tabs)
+        guard launching.isEmpty else {
+            pendingConfirmation = .launchBrowsers(
+                names: launching.map(\.displayName), tabCount: tabs.count,
+                operation: { model in await model.performRestore(tabs, ids: ids) }
+            )
+            return
+        }
+        await performRestore(tabs, ids: ids)
+    }
 
+    private func performRestore(_ tabs: [ArchivedTab], ids: Set<ArchivedTab.ID>) async {
         let warnings = await automation.restore(tabs)
         selectedArchivedTabIDs.subtract(ids)
         statusMessage = "Opened \(tabs.count) archived tabs"

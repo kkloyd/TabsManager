@@ -157,7 +157,13 @@ final class QuickSwitcherController: NSObject, NSWindowDelegate {
         case .shelf:
             hide()
             run { [model] in
-                await model.openAndRemove(ids: [item.id])
+                // Ask first only when this would launch a closed browser.
+                if let record = model.archivedTabs.first(where: { $0.id == item.id }),
+                   !model.browsersToLaunch([record]).isEmpty {
+                    model.requestOpenAndRemove(ids: [item.id])
+                } else {
+                    await model.openAndRemove(ids: [item.id])
+                }
                 return nil
             }
         }
@@ -188,7 +194,8 @@ final class QuickSwitcherController: NSObject, NSWindowDelegate {
             let message = await action()
             state.isBusy = false
             state.reload()
-            if let alert = model.alert, alert.id != previousAlert {
+            // Alerts and confirmations (such as launching a closed browser) show in the main window.
+            if (model.alert.map { $0.id != previousAlert } ?? false) || model.pendingConfirmation != nil {
                 hide()
                 showMainWindow()
             } else if let message {

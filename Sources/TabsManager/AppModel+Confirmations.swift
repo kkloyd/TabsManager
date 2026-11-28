@@ -47,14 +47,15 @@ extension AppModel {
 
     func requestOpenAndRemove(ids: Set<ArchivedTab.ID>) {
         guard !ids.isEmpty else { return }
-        pendingConfirmation = .openAndRemove(ids: ids)
+        let tabs = archivedTabs.filter { ids.contains($0.id) }
+        pendingConfirmation = .openAndRemove(ids: ids, launching: browsersToLaunch(tabs).map(\.displayName))
     }
 
     func requestOpenAndRemoveSelected() { requestOpenAndRemove(ids: selectedArchivedTabIDs) }
 
     func requestOpenAndRemoveWindow(_ group: ArchivedWindowGroup) {
         guard !group.tabs.isEmpty else { return }
-        pendingConfirmation = .openAndRemoveWindow(group)
+        pendingConfirmation = .openAndRemoveWindow(group, launching: browsersToLaunch(group.tabs).map(\.displayName))
     }
 
     func requestDeleteWindow(_ group: ArchivedWindowGroup) {
@@ -82,8 +83,9 @@ extension AppModel {
         case .hibernateWindow(let ids): await hibernate(ids: ids)
         case .closeWindow(let ids): await closeTabs(ids: ids)
         case .deleteRecords(let ids): await deleteArchiveRecords(ids: ids)
-        case .openAndRemove(let ids): await openAndRemove(ids: ids)
-        case .openAndRemoveWindow(let group): await openAndRemoveWindow(group)
+        case .openAndRemove(let ids, _): await openAndRemove(ids: ids)
+        case .openAndRemoveWindow(let group, _): await openAndRemoveWindow(group)
+        case .launchBrowsers(_, _, let operation): await operation(self)
         case .deleteWindow(let group): await deleteArchiveRecords(ids: Set(group.tabs.map(\.id)))
         case .openWithVelja(let urls): await openWithVelja(urls)
         case .undoReopen(_, _, let operation): await operation(self)
