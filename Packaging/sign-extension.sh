@@ -8,8 +8,13 @@
 # when the extension changed: AMO refuses to sign the same version twice.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${AMO_JWT_ISSUER:?Set AMO_JWT_ISSUER (the JWT issuer from addons.mozilla.org)}"
-: "${AMO_JWT_SECRET:?Set AMO_JWT_SECRET (the JWT secret from addons.mozilla.org)}"
+# Without the variables, the credentials are read from the login Keychain, saved once with:
+#   security add-generic-password -a "$USER" -s amo-jwt-issuer -w
+#   security add-generic-password -a "$USER" -s amo-jwt-secret -w
+AMO_JWT_ISSUER=${AMO_JWT_ISSUER:-$(security find-generic-password -s amo-jwt-issuer -w 2>/dev/null || true)}
+AMO_JWT_SECRET=${AMO_JWT_SECRET:-$(security find-generic-password -s amo-jwt-secret -w 2>/dev/null || true)}
+: "${AMO_JWT_ISSUER:?Set AMO_JWT_ISSUER or save it in the Keychain as amo-jwt-issuer (see the top of this script)}"
+: "${AMO_JWT_SECRET:?Set AMO_JWT_SECRET or save it in the Keychain as amo-jwt-secret (see the top of this script)}"
 # A mise shim without a default Node version fails; then use the newest installed Node.
 npx_cmd=(npx)
 if ! npx --version >/dev/null 2>&1 && command -v mise >/dev/null; then
