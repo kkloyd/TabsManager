@@ -8,7 +8,8 @@
 // (`browser`), Chromium browsers as a Manifest V3 service worker (`chrome`).
 
 const api = globalThis.browser ?? globalThis.chrome;
-const isGecko = typeof globalThis.browser !== "undefined";
+// Recent Chromium also defines `browser`, so test for a Gecko-only API instead.
+const isGecko = typeof api.runtime.getBrowserInfo === "function";
 const HOST = "com.tabsmanager.bridge";
 const PUSH_DELAY_MS = 150;
 const MAX_RETRY_MS = 10000; // keep the app's Restore wait (12 s) above this
