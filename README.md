@@ -34,7 +34,7 @@ One script (`BrowserExtension/src/background.js`) serves both families. `Packagi
 
 `~/Library/Application Support/TabsManager/Logs/bridge.log` lists connections, disconnections and tab counts (no URLs or titles), and is started fresh at each launch.
 
-Checked with Firefox 160 and Zen 1.24 (Gecko 160): listing, live updates, show, close, open and error replies. Show Tab across Desktops was checked in Firefox. Not yet checked: the Chromium build in each Chromium browser, and Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace).
+Checked with Firefox 160 and Zen 1.24 (Gecko 160): listing, live updates, show, close, open and error replies. Show Tab across Desktops was checked in Firefox. The Chromium build was checked in Google Chrome: Show Tab in another window, including a tab Memory Saver had discarded. Restore was checked in Safari. Not yet checked: the other Chromium browsers, and Zen workspaces (tabs of other workspaces are listed; showing one may not switch workspace).
 
 Records saved from Chromium browsers before build 45 were matched by AppleScript tab IDs, which may differ from the extension's: if saving such a tab again adds a second record (`is:dup` finds them).
 
