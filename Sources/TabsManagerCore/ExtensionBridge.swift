@@ -157,6 +157,7 @@ public actor ExtensionBridge {
     struct Incoming: Decodable, Sendable {
         let type: String
         let parent: String?
+        let parentPID: Int32?
         let id: Int?
         let ok: Bool?
         let error: String?
@@ -190,12 +191,23 @@ public actor ExtensionBridge {
         }
     }
 
+    /// Which browser started the helper, from its running process. This works when the
+    /// browser runs from a temporary copy, as Chrome does while an update waits to install.
+    static func browser(forProcess pid: Int32) -> BrowserID? {
+        guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+              let browser = BrowserID.matching(bundleIdentifier: id), browser.usesExtensionBridge else {
+            return nil
+        }
+        return browser
+    }
+
     /// Which browser started the helper, from the path of its executable. The process may
-    /// sit in a helper app inside the browser's bundle, so every enclosing app is checked.
+    /// sit in a helper app inside the browser's bundle, so every enclosing bundle is checked
+    /// (Chrome's temporary copy is named "Google Chrome.app.bundle", not ".app").
     static func browser(forExecutable path: String) -> BrowserID? {
         var url = URL(filePath: path)
         while url.pathComponents.count > 1 {
-            if url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier,
+            if ["app", "bundle"].contains(url.pathExtension), let id = Bundle(url: url)?.bundleIdentifier,
                let browser = BrowserID.matching(bundleIdentifier: id), browser.usesExtensionBridge {
                 return browser
             }
@@ -229,7 +241,8 @@ public actor ExtensionBridge {
     private func receive(_ message: Incoming, from id: Int) {
         switch message.type {
         case "host":
-            guard let browser = message.parent.flatMap(Self.browser(forExecutable:)) else {
+            guard let browser = message.parentPID.flatMap(Self.browser(forProcess:))
+                    ?? message.parent.flatMap(Self.browser(forExecutable:)) else {
                 log("Connection \(id) from an unknown browser: \(message.parent ?? "no path")")
                 return
             }

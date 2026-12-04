@@ -57,12 +57,14 @@ final class Relay: @unchecked Sendable {
         }
     }
 
-    /// Tells the app which browser this is, by the path of the process that started us.
+    /// Tells the app which browser this is: the process that started us, by ID and path.
     private func helloFrame() -> Data {
+        let parentID = getppid()
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        let length = proc_pidpath(getppid(), &path, UInt32(path.count))
+        let length = proc_pidpath(parentID, &path, UInt32(path.count))
         let parent = length > 0 ? String(decoding: path.prefix(Int(length)), as: UTF8.self) : ""
-        let json = (try? JSONSerialization.data(withJSONObject: ["type": "host", "parent": parent])) ?? Data()
+        let hello: [String: Any] = ["type": "host", "parent": parent, "parentPID": Int(parentID)]
+        let json = (try? JSONSerialization.data(withJSONObject: hello)) ?? Data()
         var size = UInt32(json.count).littleEndian
         return Data(bytes: &size, count: 4) + json
     }

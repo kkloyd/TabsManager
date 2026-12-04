@@ -120,6 +120,17 @@ struct ExtensionBridgeTests {
     }
 
     @Test
+    func chromesTemporaryUpdateCopyIsRecognised() throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clone = try makeFakeApp(
+            at: directory.appending(path: "code_sign_clone.X/Google Chrome.app.bundle"), bundleID: "com.google.Chrome"
+        )
+        #expect(ExtensionBridge.browser(forExecutable: clone) == .chrome)
+        #expect(ExtensionBridge.browser(forProcess: getpid()) == nil)
+    }
+
+    @Test
     func tabsArriveAndCommandsWaitForTheReply() async throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
