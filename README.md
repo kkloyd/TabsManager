@@ -1,6 +1,27 @@
+<img src="Packaging/AppIcon-preview.png" width="96" alt="TabsManager icon">
+
 # TabsManager
 
 TabsManager is a local-first macOS tab manager. It reads tabs from running browsers, saves selected tabs locally, and restores individual records to their original browser. Everything can be done from the keyboard, and a global Quick Switcher finds any open tab from any app.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/open-tabs-dark.png">
+  <img src="docs/screenshots/open-tabs-light.png" alt="Open Tabs: tabs of running browsers grouped by window">
+</picture>
+
+**Saved** keeps tabs on this Mac until you need them again:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/saved-dark.png">
+  <img src="docs/screenshots/saved-light.png" alt="Saved: saved tabs grouped by their original window">
+</picture>
+
+**Quick Switcher** finds an open or saved tab from any app:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/quick-switcher-dark.png">
+  <img src="docs/screenshots/quick-switcher-light.png" alt="Quick Switcher: searching open tabs">
+</picture>
 
 ## Supported browsers
 
